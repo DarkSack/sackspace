@@ -518,7 +518,6 @@
 "Gaming": "Gaming",
 "Widgets de terceros": "Third-party widgets",
 "Plugins": "Plugins",
-"Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Un plugin es un programa que corre dentro de SackSpace con tus permisos: activa solo los que vengan de alguien de confianza.": "Copy a plugin's folder into “plugins”, inside the data folder, and turn it on here. A plugin is a program that runs inside SackSpace with your permissions: only turn on the ones from someone you trust.",
 "Apagado.": "Off.",
 "Falta {0}.": "{0} is missing.",
 "No trae ningún widget.": "It has no widgets.",
@@ -561,5 +560,14 @@
 "Este perfil es de una versión de SackSpace que esta no entiende.": "This profile comes from a SackSpace version this one cannot read.",
 "Este perfil viene de una versión más nueva de SackSpace. Actualiza para importarlo.": "This profile comes from a newer SackSpace. Update to import it.",
 "La configuración del perfil está dañada.": "The profile's settings are damaged.",
-"El perfil pesa más de lo permitido.": "The profile is larger than allowed."
+"El perfil pesa más de lo permitido.": "The profile is larger than allowed.",
+"Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Los que traen plugin.json corren aislados: en un proceso aparte que no puede escribir en tus carpetas ni en el registro, con memoria y procesador limitados. Sí pueden leer archivos y usar internet: los permisos que declaran se muestran, pero aún no se imponen. Los antiguos, sin plugin.json, corren dentro de SackSpace con tus permisos. Activa solo los que vengan de alguien de confianza.": "Copy a plugin's folder into “plugins”, inside the data folder, and turn it on here. Those with a plugin.json run isolated: in a separate process that cannot write to your folders or the registry, with limited memory and CPU. They can still read files and use the internet: the permissions they declare are shown but not enforced yet. Older ones, without plugin.json, run inside SackSpace with your permissions. Only turn on plugins from someone you trust.",
+"Aislado": "Isolated",
+"Dentro de SackSpace": "Inside SackSpace",
+"Pide: {0}": "Asks for: {0}",
+"Cargando…": "Loading…",
+"Se detuvo.": "It stopped.",
+"Imagen no válida.": "Invalid image.",
+"No respondió a tiempo.": "It did not answer in time.",
+"No arrancó: {0}": "It did not start: {0}"
 }

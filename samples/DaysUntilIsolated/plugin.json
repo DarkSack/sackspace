@@ -1,0 +1,10 @@
+{
+  "id": "sample.daysuntil-isolated",
+  "name": "Cuenta de días (aislado)",
+  "version": "1.0.0",
+  "author": "Sackito",
+  "contract": 2,
+  "isolation": "process",
+  "entry": "DaysUntilIsolated.dll",
+  "permissions": []
+}

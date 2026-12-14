@@ -518,7 +518,6 @@
 "Gaming": "Gaming",
 "Widgets de terceros": "Widgets de terceiros",
 "Plugins": "Plugins",
-"Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Un plugin es un programa que corre dentro de SackSpace con tus permisos: activa solo los que vengan de alguien de confianza.": "Copie a pasta de um plugin em “plugins”, dentro da pasta de dados, e ative aqui. Um plugin é um programa que roda dentro do SackSpace com suas permissões: ative só os de alguém de confiança.",
 "Apagado.": "Desligado.",
 "Falta {0}.": "Falta {0}.",
 "No trae ningún widget.": "Não traz nenhum widget.",
@@ -561,5 +560,14 @@
 "Este perfil es de una versión de SackSpace que esta no entiende.": "Este perfil é de uma versão do SackSpace que esta não entende.",
 "Este perfil viene de una versión más nueva de SackSpace. Actualiza para importarlo.": "Este perfil vem de uma versão mais nova do SackSpace. Atualize para importá-lo.",
 "La configuración del perfil está dañada.": "As configurações do perfil estão danificadas.",
-"El perfil pesa más de lo permitido.": "O perfil é maior que o permitido."
+"El perfil pesa más de lo permitido.": "O perfil é maior que o permitido.",
+"Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Los que traen plugin.json corren aislados: en un proceso aparte que no puede escribir en tus carpetas ni en el registro, con memoria y procesador limitados. Sí pueden leer archivos y usar internet: los permisos que declaran se muestran, pero aún no se imponen. Los antiguos, sin plugin.json, corren dentro de SackSpace con tus permisos. Activa solo los que vengan de alguien de confianza.": "Copie a pasta de um plugin em “plugins”, dentro da pasta de dados, e ative-o aqui. Os que trazem plugin.json rodam isolados: num processo à parte que não pode gravar nas suas pastas nem no registro, com memória e processador limitados. Ainda podem ler arquivos e usar a internet: as permissões que declaram são mostradas, mas ainda não são impostas. Os antigos, sem plugin.json, rodam dentro do SackSpace com as suas permissões. Ative só os de alguém de confiança.",
+"Aislado": "Isolado",
+"Dentro de SackSpace": "Dentro do SackSpace",
+"Pide: {0}": "Pede: {0}",
+"Cargando…": "Carregando…",
+"Se detuvo.": "Parou.",
+"Imagen no válida.": "Imagem inválida.",
+"No respondió a tiempo.": "Não respondeu a tempo.",
+"No arrancó: {0}": "Não iniciou: {0}"
 }

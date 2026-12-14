@@ -16,6 +16,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- WPF reads DPI awareness from app.manifest; WinForms is only the tray icon. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- Program.Main: also the isolated plugin process (plugin-host mode). -->
+    <StartupObject>SackSpace.Program</StartupObject>
   </PropertyGroup>
 
   <!-- WinForms is only here for NotifyIcon: keep its names out of the WPF code. -->

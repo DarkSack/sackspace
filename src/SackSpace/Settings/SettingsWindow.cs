@@ -806,7 +806,7 @@ public sealed class SettingsWindow : Window
     {
         var g = Config.General;
         Group(Loc.T("Widgets de terceros"));
-        Card(Loc.T("Plugins"), Loc.T("Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Un plugin es un programa que corre dentro de SackSpace con tus permisos: activa solo los que vengan de alguien de confianza."),
+        Card(Loc.T("Plugins"), Loc.T("Copia la carpeta de un plugin en «plugins», dentro de la carpeta de datos, y actívalo aquí. Los que traen plugin.json corren aislados: en un proceso aparte que no puede escribir en tus carpetas ni en el registro, con memoria y procesador limitados. Sí pueden leer archivos y usar internet: los permisos que declaran se muestran, pero aún no se imponen. Los antiguos, sin plugin.json, corren dentro de SackSpace con tus permisos. Activa solo los que vengan de alguien de confianza."),
             Ui.Pill(Loc.T("Abrir la carpeta"), () =>
             {
                 Directory.CreateDirectory(SackSpace.Widgets.PluginLoader.Folder(_s.DataFolder));
@@ -823,7 +823,11 @@ public sealed class SettingsWindow : Window
             pending |= on != (info?.Enabled ?? false);
             var text = info is null || on != info.Enabled ? Loc.T("Se aplica al reiniciar SackSpace.")
                 : info.Error ?? (info.Enabled ? string.Join(", ", info.Widgets) : Loc.T("Apagado."));
-            Card(name, text, Toggle(on, v =>
+            if (info?.Manifest is { } m)
+                text += " · " + (m.Isolated ? Loc.T("Aislado") : Loc.T("Dentro de SackSpace"))
+                    + (m.Permissions.Count > 0 ? " · " + Loc.T("Pide: {0}", string.Join(", ", m.Permissions)) : "");
+            else if (info is { Error: null }) text += " · " + Loc.T("Dentro de SackSpace");
+            Card(info?.Manifest is { } named ? $"{named.Name} {named.Version}".Trim() : name, text, Toggle(on, v =>
             {
                 g.Plugins.RemoveAll(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase));
                 if (v) g.Plugins.Add(name);

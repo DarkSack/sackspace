@@ -139,7 +139,7 @@ Sin `plugin.json` (plugins de 0.5) se trata como `"isolation": "inproc"`, `"cont
 
 ### Protocolo (JSON-RPC 2.0 por tubería con nombre)
 
-`SackSpace.PluginHost.exe --plugin <carpeta> --pipe SackSpace.Plugin.<pid>.<id>`. SackSpace crea la tubería con una DACL que solo admite al usuario actual y una etiqueta de integridad baja (SDDL `S:(ML;;NW;;;LW)`). Sin esa etiqueta, el proceso de integridad baja no podría conectarse.
+`SackSpace.exe --plugin-host --plugin <carpeta> --pipe SackSpace.Plugin.<pid>.<id>.<aleatorio>` (el mismo exe en otro modo; ver fase3.md). SackSpace crea la tubería con una DACL que solo admite al usuario actual y una etiqueta de integridad baja (SDDL `S:(ML;;NW;;;LW)`). Sin esa etiqueta, el proceso de integridad baja no podría conectarse.
 
 | Dirección | Método | Datos |
 |---|---|---|

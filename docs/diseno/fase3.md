@@ -8,7 +8,7 @@
 | Visibilidad en las suscripciones | Ya cubierta, sin cambios (ver abajo) |
 | Módulos en carpetas | Ya cubierto: `Services/`, `Widgets/`, `Shell/`, `Interop/` y `Theming/` existen; `Dock/` llega con el Dock |
 | Perfiles para importar y exportar | Hecho (ver abajo) |
-| PluginHost v1 | Pendiente |
+| PluginHost v1 | Hecho (ver abajo) |
 
 ## Índice de archivos
 
@@ -56,3 +56,26 @@ No hizo falta cambiar nada:
 - Un tema propio solo se escribe si no existe ya un archivo con ese nombre. El fondo se guarda en `wallpapers/` dentro de la carpeta de datos.
 
 Pruebas nuevas: `ProfilePackageTests`. Con una copia de la configuración real: el ZIP pesa 6 KB, no lleva rutas de Uso de IA, mediciones de Almacenamiento ni `seenGames`, y vuelven los 23 paneles con las mismas pantallas. La tarjeta de importar no se probó con clics reales.
+
+## PluginHost v1
+
+- **El proceso aislado es el mismo exe:** `SackSpace.exe --plugin-host --plugin <carpeta> --pipe <nombre>` en lugar de un `SackSpace.PluginHost.exe` aparte. SackSpace se publica autocontenido; un segundo exe tendría que llevar otra copia del runtime de .NET (unos 70 MB). `Program.Main` mira ese argumento antes de crear la app de WPF.
+- **Núcleo** (`SackSpace.Core/Plugins`): `PluginManifest` (lee y valida `plugin.json`), `ViewNode` (la vista declarativa y sus límites), `RpcChannel` (JSON-RPC 2.0, un objeto por línea, 1 MB como máximo), `PluginHostLoop` (el lado del plugin) e `IIsolatedWidgetFactory`/`IsolatedContext`, que es lo que implementa un autor.
+- **Lado de SackSpace:** `Interop/PluginSandbox.cs` crea la tubería con `CreateNamedPipe` y el SDDL del diseño (con `PipeSecurity` la etiqueta de integridad pide `SeSecurityPrivilege`) y arranca el proceso con un token de integridad baja, suspendido, dentro del Job Object y luego lo reanuda. Comprueba que quien se conecta es ese proceso. `Services/IsolatedPlugin.cs` espera `initialize` 5 s como máximo, valida los descriptores (tamaños, nombre, icono; los permisos salen de `plugin.json`, no del descriptor) y reinicia el proceso una vez. `Widgets/IsolatedWidget.cs` dibuja la vista con los bloques de `Ui.cs` y como mucho 10 veces por segundo.
+- **Arranque:** los plugins aislados arrancan a la vez y SackSpace espera sus widgets antes de crear los paneles. Con el de ejemplo tarda unos 250 ms.
+- **Plugins de 0.5:** sin `plugin.json` siguen cargando dentro del proceso, como antes. Con `"isolation": "inproc"` también, usando `entry`.
+
+Medido con un plugin de sondeo y `--snapshot` (datos aparte, sin tocar la instancia real):
+
+| Comprobación | Resultado |
+|---|---|
+| Escribir en Documentos y en HKCU | Denegado (`UnauthorizedAccessException`) |
+| Leer Documentos | Permitido, como dice el diseño |
+| Reservar 640 MB | `OutOfMemoryException` al llegar al tope de 256 MB |
+| 4 hilos girando 1 s | 0,88 s de CPU en 1,25 s (sin tope serían unos 4 s) |
+| El proceso se cierra dos veces | Se reinicia una vez y luego el panel dice «Se detuvo» |
+| Al salir SackSpace | No queda ningún proceso del plugin |
+
+Pruebas nuevas: `PluginHostTests` (ida y vuelta de initialize, create, event y save por una tubería; mensajes demasiado grandes o rotos; límites de la vista; manifiestos). Ejemplo: `samples/DaysUntilIsolated`.
+
+**Queda para la Fase 4:** los tokens del tema en `initialize`, `visible` y `settingsChanged` (hoy, al cambiar opciones, el panel se vuelve a crear), y que el usuario elija correr dentro del proceso un plugin aislado. Al redibujar se pierde el foco de un `input`, por eso solo avisa al pulsar Intro.
