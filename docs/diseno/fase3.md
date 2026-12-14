@@ -1,4 +1,4 @@
-# Fase 3: núcleo (en curso)
+# Fase 3: núcleo
 
 | Parte | Estado |
 |---|---|
@@ -55,7 +55,7 @@ No hizo falta cambiar nada:
 - Al importar, la lista de plugins permitidos y el inicio con Windows se quedan como estaban en este PC: un perfil ajeno no puede encender un plugin. Si el perfil no trae tiempo de juego, se conserva el de este PC.
 - Un tema propio solo se escribe si no existe ya un archivo con ese nombre. El fondo se guarda en `wallpapers/` dentro de la carpeta de datos.
 
-Pruebas nuevas: `ProfilePackageTests`. Con una copia de la configuración real: el ZIP pesa 6 KB, no lleva rutas de Uso de IA, mediciones de Almacenamiento ni `seenGames`, y vuelven los 23 paneles con las mismas pantallas. La tarjeta de importar no se probó con clics reales.
+Pruebas nuevas: `ProfilePackageTests`. Con una copia de la configuración real: el ZIP pesa 6 KB, no lleva rutas de Uso de IA, mediciones de Almacenamiento ni `seenGames`, y vuelven los 23 paneles con las mismas pantallas. La tarjeta de importar, la de exportar y la importación de una copia `.json` de la 0.2.0 se probaron en una instancia aparte manejada por UI Automation: reparto automático y a mano, importar, deshacer y archivo roto.
 
 ## PluginHost v1
 
@@ -75,6 +75,15 @@ Medido con un plugin de sondeo y `--snapshot` (datos aparte, sin tocar la instan
 | 4 hilos girando 1 s | 0,88 s de CPU en 1,25 s (sin tope serían unos 4 s) |
 | El proceso se cierra dos veces | Se reinicia una vez y luego el panel dice «Se detuvo» |
 | Al salir SackSpace | No queda ningún proceso del plugin |
+
+Memoria con el plugin de ejemplo en un panel visible, 20 s después de arrancar (datos aparte, sin `--snapshot`):
+
+| Compilación | SackSpace, privada | SackSpace, en uso | Plugin, privada | Plugin, en uso |
+|---|---|---|---|---|
+| `dotnet build -c Release` | 69 MB | 157 MB | 10 MB | 36 MB |
+| Publicado en un solo archivo | 71 MB | 164 MB | 11 MB | 38 MB |
+
+Cada plugin aislado suma unos 10 MB privados. La memoria en uso es casi toda compartida con SackSpace, porque es el mismo exe y el mismo runtime.
 
 Pruebas nuevas: `PluginHostTests` (ida y vuelta de initialize, create, event y save por una tubería; mensajes demasiado grandes o rotos; límites de la vista; manifiestos). Ejemplo: `samples/DaysUntilIsolated`.
 
