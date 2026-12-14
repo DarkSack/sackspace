@@ -12,7 +12,7 @@ using Rect = SackSpace.Core.Rect;
 namespace SackSpace.Shell;
 
 /// <summary>
-/// The workspace tabs at the top of the primary monitor: a glass pill with one chip per
+/// The workspace tabs at the top of each monitor: a glass pill with one chip per
 /// workspace and an accent indicator that slides to the active one. The wheel over it
 /// switches workspace too.
 /// </summary>
@@ -68,7 +68,7 @@ public sealed class WorkspaceBar : UserControl
             e.Handled = true;
             if ((DateTime.UtcNow - _lastWheel).TotalMilliseconds < 180) return;
             _lastWheel = DateTime.UtcNow;
-            if (e.Delta < 0) _manager.Next(); else _manager.Previous();
+            if (e.Delta < 0) _manager.Next(_host.Monitor.Key); else _manager.Previous(_host.Monitor.Key);
         };
         Rebuild();
     }
@@ -85,9 +85,10 @@ public sealed class WorkspaceBar : UserControl
     {
         _chips.Children.Clear();
         var config = _services.Session.Config;
-        for (var i = 0; i < config.Workspaces.Count; i++)
+        var list = _manager.WorkspacesOn(_host.Monitor.Key);
+        for (var i = 0; i < list.Count; i++)
         {
-            var ws = config.Workspaces[i];
+            var ws = list[i];
             var icon = new TextBlock { Text = ws.Icon, Style = Ui.Style("Icon"), FontSize = 13, Margin = new Thickness(0, 0, 8, 0) };
             var name = new TextBlock { Text = Loc.T(ws.Name), FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var content = new StackPanel { Orientation = Orientation.Horizontal };
@@ -103,9 +104,9 @@ public sealed class WorkspaceBar : UserControl
             };
             var shortcut = config.Hotkeys.GetValueOrDefault(HotkeyActions.Workspace(i + 1));
             chip.ToolTip = string.IsNullOrEmpty(shortcut) ? Loc.T(ws.Name) : $"{Loc.T(ws.Name)} · {shortcut}";
-            chip.Click += (_, _) => _manager.SwitchTo(ws.Id);
+            chip.Click += (_, _) => _manager.SwitchTo(ws.Id, _host.Monitor.Key);
             chip.ContextMenu = new ContextMenu();
-            chip.ContextMenu.Items.Add(Ui.Item(Loc.T("Personalizar los espacios…"), Glyphs.Edit, () => _manager.OpenSettings("espacios")));
+            chip.ContextMenu.Items.Add(Ui.Item(Loc.T("Personalizar los espacios…"), Glyphs.Edit, () => _manager.OpenSettings("espacios", _host.Monitor.Key)));
             _chips.Children.Add(chip);
         }
         _placed = false;
@@ -115,7 +116,7 @@ public sealed class WorkspaceBar : UserControl
     /// <summary>The active workspace changed.</summary>
     public void Update()
     {
-        var active = _services.Session.Config.ActiveWorkspace?.Id;
+        var active = _manager.WorkspaceOn(_host.Monitor.Key)?.Id;
         foreach (var chip in _chips.Children.OfType<Button>())
             chip.SetResourceReference(ForegroundProperty, (string)chip.Tag == active ? "AccentForegroundBrush" : "TextBrush");
         Dispatcher.BeginInvoke(() => MoveIndicator(_placed), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -123,7 +124,7 @@ public sealed class WorkspaceBar : UserControl
 
     private void MoveIndicator(bool animate)
     {
-        var active = _services.Session.Config.ActiveWorkspace?.Id;
+        var active = _manager.WorkspaceOn(_host.Monitor.Key)?.Id;
         var chip = _chips.Children.OfType<Button>().FirstOrDefault(c => (string)c.Tag == active);
         if (chip is null || chip.ActualWidth == 0) { _indicator.Width = 0; return; }
         var x = chip.TranslatePoint(new Point(0, 0), _chips).X;

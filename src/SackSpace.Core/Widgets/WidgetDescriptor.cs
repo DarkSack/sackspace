@@ -99,8 +99,9 @@ public static class BuiltInWidgets
             new("extra", Loc.T(@"Carpetas propias: Categoría=carpeta, separadas por ; (p. ej. Juegos=D:\JUEGOS; Desarrollo=E:\Dev)"), WidgetSettingKind.Text, ""),
             new("interval", Loc.T("Medir de nuevo cada"), WidgetSettingKind.Choice, "1 día", ["6 h", "12 h", "1 día", "1 semana", "Solo a mano"]),
         ]),
-        new(Obs, Loc.T("OBS"), Loc.T("Si estás en directo o grabando, cuánto llevas, la subida y los cuadros perdidos, y botones para el directo, la grabación, la repetición y las escenas. Usa el servidor WebSocket de OBS en tu PC (Herramientas › Ajustes del servidor WebSocket)."), Glyphs.Broadcast, 380, 260, 260, 150,
+        new(Obs, Loc.T("OBS"), Loc.T("Controla OBS y lee el chat multistream de Social Stream Ninja. Usa el servidor WebSocket de OBS y la API local de SSApp en tu PC."), Glyphs.Broadcast, 420, 560, 260, 150,
         [
+            new("chat", Loc.T("Mostrar chat de Social Stream Ninja"), WidgetSettingKind.Toggle, "true"),
             new("scenes", Loc.T("Mostrar las escenas"), WidgetSettingKind.Toggle, "true"),
             new("confirmStream", Loc.T("Preguntar antes de iniciar o terminar el directo"), WidgetSettingKind.Toggle, "true"),
             new("sackclips", Loc.T("Dirección del panel de SackClips (para el botón Clip)"), WidgetSettingKind.Text, "http://127.0.0.1:28790"),

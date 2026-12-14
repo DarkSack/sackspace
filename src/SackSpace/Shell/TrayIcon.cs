@@ -57,8 +57,14 @@ public sealed class TrayIcon : IDisposable
     {
         var hosts = _s.Hosts;
         var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
-        foreach (var ws in _s.Session.Config.Workspaces)
-            menu.Items.Add(Ui.Item(ws.Name, ws.Icon, () => hosts.SwitchTo(ws.Id), ws.Id == _s.Session.Config.ActiveWorkspace?.Id));
+        for (var i = 0; i < hosts.Monitors.Count; i++)
+        {
+            var monitor = hosts.Monitors[i];
+            var screen = new MenuItem { Header = monitor.Label(i) };
+            foreach (var ws in hosts.WorkspacesOn(monitor.Key))
+                screen.Items.Add(Ui.Item(ws.Name, ws.Icon, () => hosts.SwitchTo(ws.Id, monitor.Key), ws.Id == hosts.WorkspaceOn(monitor.Key)?.Id));
+            menu.Items.Add(screen);
+        }
         menu.Items.Add(new Separator());
         menu.Items.Add(Ui.Item(hosts.IsRaised ? Loc.T("Bajar los paneles") : Loc.T("Ver los paneles encima"), Glyphs.View, hosts.ToggleRaised));
         menu.Items.Add(Ui.Item(Loc.T("Buscar y abrir…"), Glyphs.Search, () => ((App)Application.Current).OpenSearch()));

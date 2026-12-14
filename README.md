@@ -12,7 +12,8 @@ Tu escritorio de Windows, ordenado por espacios. Paneles de cristal (fondo difum
 - **Espacios automáticos** (Ajustes › Espacios): cada espacio puede abrirse solo en un horario (p. ej. Trabajo de 09:00 a 18:00, de lunes a viernes) o al usar ciertos programas (Gaming con `steam`) o cualquier cosa dentro de una carpeta (`D:\SteamLibrary`); `!` deja algo fuera (`!wallpaper64`). Un programa puede estar en varios espacios: si ya estás en uno de ellos no cambia. Solo cambia al empezar el horario o al pasar a esa app, así que si cambias a mano se respeta.
 - **Cada panel a tu gusto**: su propio color de cristal, opacidad y, si quieres, sin título (engranaje del panel en modo edición o clic derecho › Opciones).
 - **Diseño libre**: mantén pulsado un panel (o el lápiz de la barra) para moverlo, cambiarle el tamaño, ocultarlo o quitarlo; se alinea solo a los bordes y a una rejilla. «Ordenar» los coloca sin encimarse.
-- **Varios monitores**: cada pantalla tiene sus paneles; un panel se manda a otra pantalla con el clic derecho.
+- **Varios monitores**: en modo edición, arrastra un panel hasta otra pantalla y suéltalo donde aparezca el contorno. Conserva su contenido y adapta la posición al escalado de cada pantalla. También puedes enviarlo a otra pantalla con el clic derecho.
+- **Espacios por pantalla**: en Ajustes › Espacios elige una lista compartida o una lista propia por pantalla. Cada pantalla tiene su barra y recuerda su selección; los atajos cambian la pantalla del puntero. Cada modalidad conserva su distribución. Al desconectar una pantalla sus datos se quedan guardados y vuelven al reconectarla; sus widgets no se mezclan con la principal. En lista propia, un widget trasladado llega al espacio activo del destino. SackMix sigue el espacio de la pantalla principal.
 - **Temas**: cinco incluidos y los tuyos en JSON ([docs/TEMAS.md](docs/TEMAS.md)). Acento por espacio, tomado del fondo de pantalla, del tema o a tu gusto; opacidad, desenfoque y esquinas ajustables.
 - **Iconos del escritorio por espacio** (Ajustes › General): cada espacio muestra solo los iconos que elijas, con el clic derecho sobre un icono o con el lápiz › Iconos. SackSpace oculta los de Windows mientras está abierto y los dibuja él; al salir vuelven. No mueve ni cambia ningún archivo.
 - **Fondos animados**: con Wallpaper Engine o Lively, el cristal toma el fondo de cada pantalla (su vista previa). También puede usar una imagen propia, o ser transparente y dejar ver el fondo en movimiento.
@@ -39,6 +40,8 @@ Con winget (cuando el paquete esté publicado): `winget install DarkSack.SackSpa
 | Ajustes | Engranaje de la barra, menú de la bandeja o `Ctrl+Alt+Shift+S` |
 
 Los atajos se cambian en Ajustes › Atajos de teclado. Ninguno usa `Ctrl+Alt` con números, `E` o `Q`: en teclados en español eso es AltGr y robaría la `@`, el `#` o el `€`.
+
+El widget OBS también muestra el chat multistream de **Social Stream Ninja** en modo de solo lectura. Abre SSApp y activa **File › Local AI / Automation › Enable Local Control API** (puerto local predeterminado `17777`). El panel muestra plataforma, autor y texto; conserva los últimos 100 mensajes solo en memoria y respeta el desplazamiento cuando lees mensajes anteriores. No necesita la URL de tu sesión ni la API pública. Puedes ocultarlo en las opciones del widget. OBS se controla con su servidor WebSocket habitual; el chat funciona aunque OBS esté cerrado.
 
 ## Compilar
 

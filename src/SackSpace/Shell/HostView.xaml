@@ -20,6 +20,11 @@
         <!-- One Canvas per workspace being shown; two only during a switch animation. -->
         <Grid x:Name="Layers" />
 
+        <Canvas IsHitTestVisible="False">
+            <Border x:Name="PanelDrop" Visibility="Collapsed" BorderThickness="2" CornerRadius="16"
+                    BorderBrush="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSoftBrush}" />
+        </Canvas>
+
         <ContentControl x:Name="BarSlot" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0" Focusable="False" />
 
         <!-- Cards keep a baked shadow beside them: a live one is redrawn in software with every change inside. -->

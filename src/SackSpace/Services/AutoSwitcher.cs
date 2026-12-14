@@ -12,7 +12,7 @@ namespace SackSpace.Services;
 public sealed class AutoSwitcher
 {
     private readonly AppServices _s;
-    private string? _lastScheduled, _lastApp;
+    private readonly Dictionary<string, string?> _lastScheduled = [], _lastApp = [];
 
     public AutoSwitcher(AppServices services)
     {
@@ -22,35 +22,41 @@ public sealed class AutoSwitcher
         OnMinute(DateTime.Now); // starting inside working hours opens the right workspace
     }
 
-    private List<Workspace> Workspaces => _s.Session.Config.Workspaces;
+    private IEnumerable<MonitorInfo> Displays => _s.Session.Config.General.IndependentWorkspaces ? _s.Hosts.Monitors : _s.Hosts.Monitors.Take(1);
 
     private void OnMinute(DateTime now)
     {
-        var ws = AutoSwitch.Scheduled(Workspaces, now);
-        if (ws?.Id == _lastScheduled) return;
-        _lastScheduled = ws?.Id;
-        if (ws is not null) Switch(ws, "horario");
+        foreach (var m in Displays)
+        {
+            var ws = AutoSwitch.Scheduled(_s.Hosts.WorkspacesOn(m.Key), now);
+            if (ws?.Id == _lastScheduled.GetValueOrDefault(m.Key)) continue;
+            _lastScheduled[m.Key] = ws?.Id;
+            if (ws is not null) Switch(ws, m.Key, "horario");
+        }
     }
 
     private void OnForeground(IntPtr hwnd)
     {
-        if (!Workspaces.Any(w => w.Apps is { Count: > 0 })) return;
+        if (!Displays.Any(m => _s.Hosts.WorkspacesOn(m.Key).Any(w => w.Apps is { Count: > 0 }))) return;
         Native.GetWindowThreadProcessId(hwnd, out var pid);
         if (pid == 0 || pid == Environment.ProcessId) return;
         var path = Native.ProcessPath(pid);
         if (path is null) return; // gone already, or a protected process
-        var matches = AutoSwitch.ForApp(Workspaces, path, path);
-        var key = string.Join(",", matches.Select(w => w.Id));
-        if (key == _lastApp) return;
-        _lastApp = key;
-        if (matches.Count == 0 || matches.Any(w => w.Id == _s.Session.Config.ActiveWorkspace?.Id)) return;
-        Switch(matches[0], System.IO.Path.GetFileName(path));
+        foreach (var m in Displays)
+        {
+            var matches = AutoSwitch.ForApp(_s.Hosts.WorkspacesOn(m.Key), path, path);
+            var key = string.Join(",", matches.Select(w => w.Id));
+            if (key == _lastApp.GetValueOrDefault(m.Key)) continue;
+            _lastApp[m.Key] = key;
+            if (matches.Count == 0 || matches.Any(w => w.Id == _s.Hosts.WorkspaceOn(m.Key)?.Id)) continue;
+            Switch(matches[0], m.Key, System.IO.Path.GetFileName(path));
+        }
     }
 
-    private void Switch(Workspace ws, string why)
+    private void Switch(Workspace ws, string monitor, string why)
     {
-        if (ws.Id == _s.Session.Config.ActiveWorkspace?.Id || _s.Hosts.IsEditing) return;
+        if (ws.Id == _s.Hosts.WorkspaceOn(monitor)?.Id || _s.Hosts.IsEditing) return;
         Log.Info($"Espacio automático: {ws.Name} ({why})");
-        _s.Hosts.SwitchTo(ws.Id);
+        _s.Hosts.SwitchTo(ws.Id, monitor);
     }
 }

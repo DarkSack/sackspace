@@ -48,7 +48,7 @@ public partial class HostView : UserControl
     /// <summary>Panels show the live desktop through a tint instead of the blurred copy.</summary>
     public bool ClearGlass => Services.Session.Config.Appearance.ClearGlass;
     public IEnumerable<PanelHost> Panels => _layer?.Children.OfType<PanelHost>() ?? [];
-    public Workspace? CurrentWorkspace => Services.Session.Config.Workspaces.FirstOrDefault(w => w.Id == _workspaceId);
+    public Workspace? CurrentWorkspace => Manager.WorkspacesOn(Monitor.Key).FirstOrDefault(w => w.Id == _workspaceId);
     public bool SheetOpen => Overlay.Visibility == Visibility.Visible;
 
     /// <summary>The work area in DIPs (known before the window is laid out).</summary>
@@ -123,7 +123,7 @@ public partial class HostView : UserControl
             else Retire(old);
         }
         // A workspace deleted since: its layer goes.
-        foreach (var gone in _kept.Keys.Where(id => Services.Session.Config.Workspaces.All(w => w.Id != id)).ToList())
+        foreach (var gone in _kept.Keys.Where(id => Services.Session.Config.AllWorkspaces.All(w => w.Id != id)).ToList())
             if (_kept.Remove(gone, out var g)) Retire(g.Layer);
         if (!animate) return;
         // Every frame of a full-screen layer is redrawn in software: one short fade, nothing sliding.
@@ -135,7 +135,7 @@ public partial class HostView : UserControl
     public void ReloadPanels()
     {
         DropKept();
-        var ws = CurrentWorkspace ?? Services.Session.Config.ActiveWorkspace;
+        var ws = Manager.WorkspaceOn(Monitor.Key);
         if (ws is not null) ShowWorkspace(ws);
     }
 
@@ -143,7 +143,7 @@ public partial class HostView : UserControl
     {
         var canvas = new Canvas();
         if (ShowsIcons) canvas.Children.Add(new DesktopIconGrid(this, ws));
-        foreach (var panel in ws.Panels.Where(p => !p.Hidden && Monitor.Owns(p.Monitor, Manager.Monitors)).OrderBy(p => p.Z))
+        foreach (var panel in ws.Panels.Where(p => !p.Hidden && Monitor.Owns(p.Monitor)).OrderBy(p => p.Z))
             canvas.Children.Add(MakeHost(panel));
         return canvas;
     }
@@ -166,7 +166,7 @@ public partial class HostView : UserControl
             ?? new WidgetDescriptor(panel.Widget, Loc.T("Widget no disponible"), "", Glyphs.Info, 300, 200, 160, 110, []);
         var host = new PanelHost(panel, descriptor, this);
         // Off-screen after a resolution change: drawn inside, saved only if the user moves it.
-        host.Place(LayoutMath.Clamp(panel.Bounds, new Rect(0, 0, AreaSize.Width, AreaSize.Height)));
+        host.Place(LayoutMath.Clamp(panel.Bounds, LayoutBounds));
         Canvas.SetZIndex(host, panel.Z);
         host.SetEditing(Manager.IsEditing);
         return host;
@@ -277,6 +277,16 @@ public partial class HostView : UserControl
     // ── Panels ───────────────────────────────────────────────
 
     public IEnumerable<Rect> OtherBounds(PanelHost except) => Panels.Where(p => p != except).Select(p => p.Bounds);
+
+    public void ShowPanelDrop(Rect? bounds)
+    {
+        PanelDrop.Visibility = bounds is null ? Visibility.Collapsed : Visibility.Visible;
+        if (bounds is not { } r) return;
+        Canvas.SetLeft(PanelDrop, r.X);
+        Canvas.SetTop(PanelDrop, r.Y);
+        PanelDrop.Width = r.Width;
+        PanelDrop.Height = r.Height;
+    }
 
     public int NextZ() => Panels.Select(p => p.Panel.Z).DefaultIfEmpty(0).Max() + 1;
 

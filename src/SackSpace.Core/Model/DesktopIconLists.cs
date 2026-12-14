@@ -29,7 +29,7 @@ public static class DesktopIconLists
     public static bool Renamed(AppConfig c, string from, string to)
     {
         var changed = false;
-        foreach (var list in c.Workspaces.Select(w => w.DesktopIcons).OfType<List<string>>())
+        foreach (var list in c.AllWorkspaces.Select(w => w.DesktopIcons).OfType<List<string>>())
             for (var i = 0; i < list.Count; i++)
                 if (list[i].Equals(from, StringComparison.OrdinalIgnoreCase)) { list[i] = to; changed = true; }
         return changed;

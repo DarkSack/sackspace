@@ -112,7 +112,7 @@ public sealed class DesktopIconGrid : WrapPanel
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem { Header = Loc.T("Se ve en estos espacios:"), IsEnabled = false });
         var icons = _host.Services.Icons;
-        foreach (var ws in _host.Services.Session.Config.Workspaces)
+        foreach (var ws in _host.Manager.WorkspacesOn(_host.Monitor.Key))
         {
             var shows = DesktopIconLists.Shows(ws, item.Path);
             menu.Items.Add(Ui.Item(ws.Name, shows ? Glyphs.Accept : null, () => icons.Choose(ws, item.Path, !shows), isChecked: shows));

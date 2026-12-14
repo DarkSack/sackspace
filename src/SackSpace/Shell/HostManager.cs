@@ -6,6 +6,7 @@ using SackSpace.Core.Model;
 using SackSpace.Interop;
 using SackSpace.Services;
 using SackSpace.Settings;
+using Rect = SackSpace.Core.Rect;
 
 namespace SackSpace.Shell;
 
@@ -39,6 +40,9 @@ public sealed class HostManager
     public event Action<Workspace>? WorkspaceSwitched;
 
     private AppConfig Config => _services.Session.Config;
+    private string PrimaryKey => Monitors.FirstOrDefault()?.Key ?? MonitorKeys.Primary;
+    public List<Workspace> WorkspacesOn(string monitor) => ScreenWorkspaces.ForMonitor(Config, monitor);
+    public Workspace? WorkspaceOn(string monitor) => ScreenWorkspaces.Active(Config, monitor);
 
     public HostManager(AppServices services)
     {
@@ -53,11 +57,13 @@ public sealed class HostManager
         Application.Current?.Dispatcher.BeginInvoke(() => { t.Stop(); t.Start(); });
 
     /// <param name="show">False for --snapshot: the views are built and laid out but no window appears.</param>
-    public void Build(bool show = true)
+    public void Build(bool show = true) => Build(Interop.Monitors.All(), show);
+
+    private void Build(IReadOnlyList<MonitorInfo> all, bool show)
     {
         _show = show;
-        var all = Interop.Monitors.All();
         Monitors = Config.General.UseAllMonitors ? all : all.Take(1).ToList();
+        InitializeWorkspaces();
         foreach (var m in Monitors)
         {
             var host = new DesktopHost(this, _services, m);
@@ -70,11 +76,10 @@ public sealed class HostManager
             }
         }
         UpdateBar();
-        var ws = Config.ActiveWorkspace;
         foreach (var v in Views)
         {
             v.UpdateWallpaper();
-            if (ws is not null) v.ShowWorkspace(ws, 0, animate: show);
+            if (WorkspaceOn(v.Monitor.Key) is { } ws) v.ShowWorkspace(ws, 0, animate: show);
         }
         Log.Info($"Escritorio listo en {Monitors.Count} pantalla(s)");
     }
@@ -103,11 +108,13 @@ public sealed class HostManager
 
     public void Rebuild()
     {
+        var previous = Config.ActiveWorkspaceId;
         Log.Info("Las pantallas cambiaron: se rehace el escritorio");
         CloseAll();
         Build(_show);
         _services.ApplyTheme(false);
         StateChanged?.Invoke();
+        if (Config.ActiveWorkspaceId != previous && Config.ActiveWorkspace is { } active) WorkspaceSwitched?.Invoke(active);
     }
 
     public void OnExplorerRestarted()
@@ -145,13 +152,12 @@ public sealed class HostManager
 
     // ── Bar ──────────────────────────────────────────────────
 
-    /// <summary>The workspace bar lives on the primary monitor, if the user wants it.</summary>
+    /// <summary>Each display has its own selection, even when the list is shared.</summary>
     public void UpdateBar()
     {
-        var primary = PrimaryView;
         foreach (var v in Views)
         {
-            if (v == primary && Config.General.ShowWorkspaceBar)
+            if (Config.General.ShowWorkspaceBar)
             {
                 if (v.Bar is null) v.SetBar(new WorkspaceBar(this, _services, v));
                 else v.Bar.Rebuild();
@@ -211,66 +217,116 @@ public sealed class HostManager
 
     // ── Workspaces ───────────────────────────────────────────
 
-    public void SwitchTo(string id)
+    private void InitializeWorkspaces()
     {
-        var list = Config.Workspaces;
-        var from = list.FindIndex(w => w.Id == Config.ActiveWorkspace?.Id);
+        ScreenWorkspaces.Initialize(Config, PrimaryKey, Monitors.Select((m, i) => (m.Key, Name: m.Label(i))).ToDictionary(m => m.Key, m => m.Name));
+        _services.Session.MarkDirty();
+    }
+
+    public void SwitchTo(string id, string? monitor = null)
+    {
+        monitor ??= PrimaryKey;
+        var list = WorkspacesOn(monitor);
+        var from = list.FindIndex(w => w.Id == WorkspaceOn(monitor)?.Id);
         var to = list.FindIndex(w => w.Id == id);
         if (to < 0 || to == from) return;
-        Config.ActiveWorkspaceId = id;
+        ScreenWorkspaces.Select(Config, monitor, id);
         _services.Session.MarkDirty();
-        _services.ApplyTheme(animate: true);
+        if (monitor == PrimaryKey)
+        {
+            Config.ActiveWorkspaceId = id;
+            _services.ApplyTheme(animate: true);
+        }
         var direction = Math.Sign(to - from);
-        foreach (var v in Views) v.ShowWorkspace(list[to], direction, animate: _show);
-        PrimaryView?.Bar?.Update();
-        if (!Config.General.ShowWorkspaceBar) PrimaryView?.ShowSnackbar(list[to].Name);
+        var view = Views.FirstOrDefault(v => v.Monitor.Key == monitor);
+        view?.ShowWorkspace(list[to], direction, animate: _show);
+        view?.Bar?.Update();
+        if (!Config.General.ShowWorkspaceBar) view?.ShowSnackbar(list[to].Name);
         StateChanged?.Invoke();
-        WorkspaceSwitched?.Invoke(list[to]);
+        if (monitor == PrimaryKey) WorkspaceSwitched?.Invoke(list[to]);
     }
 
-    public void SwitchToNumber(int number)
+    public void SwitchToNumber(int number, string? monitor = null)
     {
-        if (number >= 1 && number <= Config.Workspaces.Count) SwitchTo(Config.Workspaces[number - 1].Id);
+        monitor ??= HostUnderMouse()?.Monitor.Key ?? PrimaryKey;
+        var list = WorkspacesOn(monitor);
+        if (number >= 1 && number <= list.Count) SwitchTo(list[number - 1].Id, monitor);
     }
 
-    public void Next() => Step(+1);
-    public void Previous() => Step(-1);
+    public void Next(string? monitor = null) => Step(+1, monitor);
+    public void Previous(string? monitor = null) => Step(-1, monitor);
 
-    private void Step(int delta)
+    private void Step(int delta, string? monitor)
     {
-        var list = Config.Workspaces;
+        monitor ??= HostUnderMouse()?.Monitor.Key ?? PrimaryKey;
+        var list = WorkspacesOn(monitor);
         if (list.Count < 2) return;
-        var i = list.FindIndex(w => w.Id == Config.ActiveWorkspace?.Id);
-        SwitchTo(list[((i + delta) % list.Count + list.Count) % list.Count].Id);
+        var i = list.FindIndex(w => w.Id == WorkspaceOn(monitor)?.Id);
+        SwitchTo(list[((i + delta) % list.Count + list.Count) % list.Count].Id, monitor);
     }
 
     /// <summary>After the workspace list or the whole config changed.</summary>
     public void ReloadAll()
     {
-        var ws = Config.ActiveWorkspace;
-        if (ws is not null && Config.ActiveWorkspaceId != ws.Id) Config.ActiveWorkspaceId = ws.Id;
+        var previous = Config.ActiveWorkspaceId;
+        InitializeWorkspaces();
         UpdateBar();
+        _services.ApplyTheme(animate: false);
         foreach (var v in Views) v.ReloadPanels();
+        _services.Timers.Reschedule();
         StateChanged?.Invoke();
+        if (Config.ActiveWorkspaceId != previous && Config.ActiveWorkspace is { } active) WorkspaceSwitched?.Invoke(active);
     }
 
     // ── Panels ───────────────────────────────────────────────
 
-    public void MovePanel(PanelState panel, MonitorInfo target)
+    public (MonitorInfo Monitor, Rect Bounds)? PreviewPanelMove(PanelState panel, MonitorInfo source, Point cursor, Point grab)
+    {
+        var target = Views.FirstOrDefault(v => v.Monitor.Key != source.Key
+            && cursor.X >= v.Monitor.Bounds.Left && cursor.X < v.Monitor.Bounds.Right
+            && cursor.Y >= v.Monitor.Bounds.Top && cursor.Y < v.Monitor.Bounds.Bottom);
+        Rect? spot = null;
+        if (target is not null)
+        {
+            var m = target.Monitor;
+            var area = new Rect(m.WorkArea.Left, m.WorkArea.Top, m.WorkArea.Width, m.WorkArea.Height);
+            var raw = LayoutMath.DragToMonitor(panel.Bounds, area, m.Scale, cursor.X, cursor.Y, grab.X, grab.Y);
+            spot = LayoutMath.SnapMove(raw, target.Panels.Select(p => p.Bounds), target.LayoutBounds);
+        }
+        foreach (var view in Views) view.ShowPanelDrop(view == target ? spot : null);
+        return target is not null && spot is { } bounds ? (target.Monitor, bounds) : null;
+    }
+
+    public void ClearPanelDrop()
+    {
+        foreach (var view in Views) view.ShowPanelDrop(null);
+    }
+
+    public void MovePanel(PanelState panel, MonitorInfo target, Rect? bounds = null)
     {
         var view = Views.FirstOrDefault(v => v.Monitor.Key == target.Key);
-        if (view is null) return;
-        var spot = LayoutMath.FindFreeSpot(panel.Width, panel.Height, view.Panels.Select(p => p.Bounds), view.LayoutBounds);
+        if (view?.CurrentWorkspace is not { } destination) return;
+        var others = view.Panels.Where(p => p.Panel != panel).Select(p => p.Bounds);
+        var spot = bounds is { } position
+            ? LayoutMath.SnapMove(position, others, view.LayoutBounds)
+            : LayoutMath.FindFreeSpot(panel.Width, panel.Height, others, view.LayoutBounds);
         panel.Monitor = target.Key;
         panel.Bounds = spot;
         panel.Z = view.NextZ();
+        var source = Config.AllWorkspaces.FirstOrDefault(w => w.Panels.Contains(panel));
+        if (source != destination)
+        {
+            source?.Panels.Remove(panel);
+            if (destination.Panels.Any(p => p.Id == panel.Id)) panel.Id = Workspace.NewId();
+            destination.Panels.Add(panel);
+        }
         _services.Session.MarkDirty();
         foreach (var v in Views) v.ReloadPanels();
     }
 
     // ── Settings window ──────────────────────────────────────
 
-    public void OpenSettings(string? page = null)
+    public void OpenSettings(string? page = null, string? monitor = null)
     {
         SetRaised(false);
         if (_settings is null)
@@ -279,7 +335,8 @@ public sealed class HostManager
             _settings.Closed += (_, _) => _settings = null;
             _settings.Show();
         }
-        if (page is not null) _settings.ShowPage(page);
+        if (monitor is not null) _settings.ShowWorkspaces(monitor);
+        else if (page is not null) _settings.ShowPage(page);
         if (_settings.WindowState == WindowState.Minimized) _settings.WindowState = WindowState.Normal;
         _settings.Activate();
     }

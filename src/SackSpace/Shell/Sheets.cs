@@ -50,7 +50,7 @@ public sealed class GallerySheet : SheetBase
         foreach (var d in WidgetRegistry.All) grid.Children.Add(Card(d));
         Body.Children.Add(grid);
 
-        var hidden = host.CurrentWorkspace?.Panels.Where(p => p.Hidden).ToList() ?? [];
+        var hidden = host.CurrentWorkspace?.Panels.Where(p => p.Hidden && host.Monitor.Owns(p.Monitor)).ToList() ?? [];
         if (hidden.Count == 0) return;
         Body.Children.Add(Section(Loc.T("Ocultos en este espacio")));
         foreach (var panel in hidden)

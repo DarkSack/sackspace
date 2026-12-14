@@ -107,12 +107,20 @@ public sealed class ConfigStore(string folder)
         c.Appearance ??= new AppearanceSettings();
         if (string.IsNullOrWhiteSpace(c.Appearance.CustomWallpaper)) c.Appearance.CustomWallpaper = null;
         c.Workspaces ??= [];
+        c.Displays ??= [];
+        foreach (var key in c.Displays.Where(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is null).Select(p => p.Key).ToList()) c.Displays.Remove(key);
         c.Hotkeys ??= [];
-        c.Workspaces.RemoveAll(w => w is null);
-        if (c.Workspaces.Count == 0) c.Workspaces.Add(new Workspace { Name = "Personal", Icon = Glyphs.Person });
+
+        foreach (var list in new[] { c.Workspaces }.Concat(c.Displays.Values.Where(d => d.OwnWorkspaces is not null).Select(d => d.OwnWorkspaces!)))
+        {
+            list.RemoveAll(w => w is null);
+            if (list.Count == 0) list.Add(new Workspace { Name = "Personal", Icon = Glyphs.Person });
+        }
+        foreach (var (key, display) in c.Displays)
+            foreach (var panel in (display.OwnWorkspaces ?? []).SelectMany(w => w.Panels ?? []).Where(p => p is not null)) panel.Monitor = key;
 
         var ids = new HashSet<string>();
-        foreach (var ws in c.Workspaces)
+        foreach (var ws in c.AllWorkspaces)
         {
             if (string.IsNullOrWhiteSpace(ws.Id) || !ids.Add(ws.Id)) { ws.Id = Workspace.NewId(); ids.Add(ws.Id); }
             ws.Name = string.IsNullOrWhiteSpace(ws.Name) ? "Espacio" : ws.Name.Trim();
@@ -134,7 +142,13 @@ public sealed class ConfigStore(string folder)
             }
         }
 
-        if (c.ActiveWorkspaceId is null || c.Workspaces.All(w => w.Id != c.ActiveWorkspaceId))
+        foreach (var display in c.Displays.Values)
+        {
+            display.Name ??= "";
+            if (c.Workspaces.All(w => w.Id != display.ActiveWorkspaceId)) display.ActiveWorkspaceId = c.Workspaces[0].Id;
+            if (display.OwnWorkspaces is { } own && own.All(w => w.Id != display.OwnActiveWorkspaceId)) display.OwnActiveWorkspaceId = own[0].Id;
+        }
+        if (c.ActiveWorkspaceId is null || c.AllWorkspaces.All(w => w.Id != c.ActiveWorkspaceId))
             c.ActiveWorkspaceId = c.Workspaces[0].Id;
 
         // New actions get their default; one the user cleared ("") stays off.

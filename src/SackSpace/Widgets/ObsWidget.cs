@@ -39,6 +39,7 @@ public sealed class ObsWidget : DockPanel, IDisposable
     private int _tick;
     private List<string> _sceneNames = [];
     private bool _disposed;
+    private readonly SocialStreamChatView? _chat;
 
     public ObsWidget(WidgetContext c)
     {
@@ -58,7 +59,19 @@ public sealed class ObsWidget : DockPanel, IDisposable
         body.Children.Add(_buttons);
         if (c.Settings.GetBool("scenes", true)) body.Children.Add(_scenes);
         body.Children.Add(_error);
-        Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var controls = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        if (c.Settings.GetBool("chat", true))
+        {
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
+            grid.Children.Add(controls);
+            _chat = new SocialStreamChatView(c.Services.SocialStream);
+            Grid.SetRow(_chat, 1);
+            grid.Children.Add(_chat);
+            Children.Add(grid);
+        }
+        else Children.Add(controls);
 
         ShowOffline(Loc.T("Conectando con OBS…"));
         _timer.Tick += (_, _) => Poll();
@@ -251,5 +264,6 @@ public sealed class ObsWidget : DockPanel, IDisposable
         _timer.Stop();
         _c.Services.Governor.PausedChanged -= OnPaused;
         _obs?.Dispose();
+        _chat?.Dispose();
     }
 }

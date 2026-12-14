@@ -45,6 +45,7 @@ public sealed class SettingsWindow : Window
     private readonly StackPanel _page = new() { MaxWidth = 820, Margin = new Thickness(36, 48, 36, 36) };
     private readonly ScrollViewer _scroll;
     private string _current = "general";
+    private string? _workspaceMonitor;
     private KeyEventHandler? _capture;
 
     private AppConfig Config => _s.Session.Config;
@@ -491,7 +492,33 @@ public sealed class SettingsWindow : Window
     private void Workspaces()
     {
         Heading(Loc.T("Espacios"), Loc.T("Cada espacio guarda sus propios paneles, accesos y notas. Cambia con las pestañas de arriba, la rueda del ratón sobre ellas o los atajos."));
-        var list = Config.Workspaces;
+        if (_workspaceMonitor is null || !Config.Displays.ContainsKey(_workspaceMonitor)) _workspaceMonitor = _s.Hosts.PrimaryView?.Monitor.Key;
+        if (_workspaceMonitor is null) return;
+        var modes = new WrapPanel();
+        foreach (var (text, own) in new[] { ("Lista compartida", false), ("Lista propia por pantalla", true) })
+        {
+            var mode = Ui.Pill(Loc.T(text), () =>
+            {
+                if (Config.General.IndependentWorkspaces == own) return;
+                Config.General.IndependentWorkspaces = own;
+                Notify(ChangeKind.Layout | ChangeKind.WorkspaceList | ChangeKind.Appearance);
+                Refresh();
+            }, accent: Config.General.IndependentWorkspaces == own);
+            mode.Margin = new Thickness(0, 0, 8, 0);
+            modes.Children.Add(mode);
+        }
+        Card(Loc.T("Lista de espacios"), Loc.T("Cada pantalla recuerda su selección. Cada modalidad conserva su distribución. SackMix sigue la pantalla principal."), null, modes);
+        var screens = new WrapPanel { Margin = new Thickness(0, 12, 0, 12) };
+        foreach (var (key, display) in Config.Displays)
+        {
+            var label = display.Name.Length > 0 ? display.Name : Loc.T("Pantalla guardada");
+            if (_s.Hosts.Monitors.All(m => m.Key != key)) label += Loc.T(" (desconectada)");
+            var screen = Ui.Pill(label, () => { _workspaceMonitor = key; Refresh(); }, accent: key == _workspaceMonitor);
+            screen.Margin = new Thickness(0, 0, 8, 6);
+            screens.Children.Add(screen);
+        }
+        _page.Children.Add(screens);
+        var list = ScreenWorkspaces.ForMonitor(Config, _workspaceMonitor);
         for (var i = 0; i < list.Count; i++)
         {
             var ws = list[i];
@@ -538,8 +565,8 @@ public sealed class SettingsWindow : Window
             middle.Children.Add(Automatic(ws));
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-            if (ws.Id == Config.ActiveWorkspace?.Id) actions.Children.Add(new TextBlock { Text = Loc.T("En uso"), FontSize = 12, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Brush("AccentBrush") });
-            else actions.Children.Add(WithMargin(Ui.Pill(Loc.T("Mostrar"), () => { _s.Hosts.SwitchTo(ws.Id); Refresh(); }), 0, 0, 8, 0));
+            if (ws.Id == ScreenWorkspaces.Active(Config, _workspaceMonitor)?.Id) actions.Children.Add(new TextBlock { Text = Loc.T("Seleccionado"), FontSize = 12, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Brush("AccentBrush") });
+            else actions.Children.Add(WithMargin(Ui.Pill(Loc.T("Mostrar"), () => { _s.Hosts.SwitchTo(ws.Id, _workspaceMonitor); Refresh(); }), 0, 0, 8, 0));
             var up = Ui.IconButton(Glyphs.ChevronUp, Loc.T("Subir"), () => { Swap(index, index - 1); }, 32);
             up.IsEnabled = index > 0;
             var down = Ui.IconButton(Glyphs.ChevronDown, Loc.T("Bajar"), () => { Swap(index, index + 1); }, 32);
@@ -549,7 +576,7 @@ public sealed class SettingsWindow : Window
             var delete = Confirm(Loc.T("Borrar"), Loc.T("¿Borrar con sus paneles?"), () =>
             {
                 list.Remove(ws);
-                if (Config.ActiveWorkspaceId == ws.Id) Config.ActiveWorkspaceId = list[0].Id;
+                ScreenWorkspaces.Select(Config, _workspaceMonitor, ScreenWorkspaces.Active(Config, _workspaceMonitor)!.Id);
                 Notify(ChangeKind.WorkspaceList | ChangeKind.Workspace | ChangeKind.Appearance);
                 Refresh();
             });
@@ -577,11 +604,12 @@ public sealed class SettingsWindow : Window
                 Icon = Glyphs.Star,
                 Accent = Swatches.FirstOrDefault(s => !used.Contains(s)) ?? Swatches[0],
             };
-            var area = _s.Hosts.PrimaryView?.LayoutBounds ?? new Core.Rect(0, 0, 1280, 720);
+            var area = _s.Hosts.Views.FirstOrDefault(v => v.Monitor.Key == _workspaceMonitor)?.LayoutBounds ?? new Core.Rect(0, 0, 1280, 720);
             var clock = Core.Widgets.BuiltInWidgets.Find(Core.Widgets.BuiltInWidgets.Clock)!;
             ws.Panels.Add(new PanelState
             {
                 Widget = clock.Id,
+                Monitor = _workspaceMonitor,
                 Bounds = Core.LayoutMath.FindFreeSpot(clock.DefaultWidth, clock.DefaultHeight, [], area),
             });
             list.Add(ws);
@@ -683,10 +711,16 @@ public sealed class SettingsWindow : Window
 
     private void Swap(int a, int b)
     {
-        var list = Config.Workspaces;
+        var list = ScreenWorkspaces.ForMonitor(Config, _workspaceMonitor!);
         (list[a], list[b]) = (list[b], list[a]);
         Notify(ChangeKind.WorkspaceList);
         Refresh();
+    }
+
+    public void ShowWorkspaces(string monitor)
+    {
+        _workspaceMonitor = monitor;
+        ShowPage("espacios");
     }
 
     private void Hotkeys()
@@ -696,8 +730,8 @@ public sealed class SettingsWindow : Window
         {
             var label = HotkeyActions.Label(action);
             if (action.StartsWith("workspace", StringComparison.Ordinal)
-                && int.TryParse(action["workspace".Length..], out var n) && n <= Config.Workspaces.Count)
-                label = Loc.T("Ir a «{0}»", Config.Workspaces[n - 1].Name);
+                && int.TryParse(action["workspace".Length..], out var n))
+                label = Loc.T("Espacio {0} en la pantalla del puntero", n);
             var failed = _s.FailedHotkeys.Contains(action);
             var current = Config.Hotkeys.GetValueOrDefault(action) ?? "";
             var button = Ui.Pill(current.Length == 0 ? Loc.T("Sin atajo") : current, () => { });
@@ -814,6 +848,8 @@ public sealed class SettingsWindow : Window
         tools.Children.Add(WithMargin(Ui.Pill(Loc.T("Exportar una copia…"), Export, glyph: Glyphs.Document), 0, 0, 8, 8));
         tools.Children.Add(WithMargin(Ui.Pill(Loc.T("Importar una copia…"), Import, glyph: Glyphs.Undo), 0, 0, 8, 8));
         _page.Children.Add(tools);
+
+        Card(Loc.T("OBS y chat multistream"), Loc.T("El chat se lee de Social Stream Ninja en este equipo (127.0.0.1:17777). Solo se conservan 100 mensajes en memoria; se borran al cerrar SackSpace. No se envían mensajes desde el widget."), null);
 
         Plugins();
 

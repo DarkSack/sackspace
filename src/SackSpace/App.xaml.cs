@@ -181,7 +181,7 @@ public partial class App : Application
 
         var config = DefaultConfig.Create(w, h, name => InstalledApps.Find(apps, name), ShellNames.KnownFolder);
         // Names as the Start menu and Explorer show them ("Descargas", "Visual Studio Code").
-        foreach (var panel in config.Workspaces.SelectMany(ws => ws.Panels).Where(p => p.Widget == BuiltInWidgets.Shortcuts))
+        foreach (var panel in config.AllWorkspaces.SelectMany(ws => ws.Panels).Where(p => p.Widget == BuiltInWidgets.Shortcuts))
         {
             var items = ShortcutItem.ReadAll(panel.Settings).Select(i => i with
             {
@@ -346,6 +346,7 @@ public partial class App : Application
         _s?.Hosts.CloseSettings();
         _s?.Icons.Enable(false); // Windows' own desktop icons come back
         _s?.Hosts.CloseAll();
+        _s?.StopSocialStream();
         _s?.Files?.Dispose();
         Shutdown();
     }
@@ -365,7 +366,7 @@ public partial class App : Application
         using var me = System.Diagnostics.Process.GetCurrentProcess();
         TimeSpan Cpu() { me.Refresh(); return me.TotalProcessorTime; }
         await Task.Delay(4000);
-        var ids = _s.Session.Config.Workspaces.Select(w => w.Id).ToList();
+        var ids = hosts.WorkspacesOn(hosts.PrimaryView!.Monitor.Key).Select(w => w.Id).ToList();
         var t0 = Cpu();
         for (var i = 0; i < 12; i++)
         {
@@ -397,9 +398,10 @@ public partial class App : Application
             await Task.Delay(1500);
             hosts.SetRaised(true);
             var n = 1;
-            foreach (var ws in _s.Session.Config.Workspaces.ToList())
+            foreach (var displayView in hosts.Views.ToList())
+            foreach (var ws in hosts.WorkspacesOn(displayView.Monitor.Key).ToList())
             {
-                hosts.SwitchTo(ws.Id);
+                hosts.SwitchTo(ws.Id, displayView.Monitor.Key);
                 await Task.Delay(1500); // icons and artwork load in the background
                 SaveViews(dir, $"{n++}-{Slug(ws.Name)}");
             }

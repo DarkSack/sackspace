@@ -18,6 +18,14 @@ public sealed class AppConfig
     public AppearanceSettings Appearance { get; set; } = new();
     public List<Workspace> Workspaces { get; set; } = new();
     public string? ActiveWorkspaceId { get; set; }
+    public Dictionary<string, DisplayState> Displays { get; set; } = new();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<Workspace> AllWorkspaces => Workspaces.Concat(Displays.Values.SelectMany(d => d.OwnWorkspaces ?? []));
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<Workspace> CurrentWorkspaces => General.IndependentWorkspaces
+        ? Displays.Values.SelectMany(d => d.OwnWorkspaces ?? []) : Workspaces;
 
     /// <summary>Action id (see HotkeyActions) → gesture such as "Ctrl+Alt+Space". Empty = off.</summary>
     public Dictionary<string, string> Hotkeys { get; set; } = new();
@@ -27,7 +35,15 @@ public sealed class AppConfig
 
     [System.Text.Json.Serialization.JsonIgnore]
     public Workspace? ActiveWorkspace =>
-        Workspaces.FirstOrDefault(w => w.Id == ActiveWorkspaceId) ?? Workspaces.FirstOrDefault();
+        AllWorkspaces.FirstOrDefault(w => w.Id == ActiveWorkspaceId) ?? Workspaces.FirstOrDefault();
+}
+
+public sealed class DisplayState
+{
+    public string Name { get; set; } = "";
+    public string? ActiveWorkspaceId { get; set; }
+    public List<Workspace>? OwnWorkspaces { get; set; }
+    public string? OwnActiveWorkspaceId { get; set; }
 }
 
 public sealed class GeneralSettings
@@ -36,6 +52,7 @@ public sealed class GeneralSettings
     /// <summary>Off: only the primary monitor gets panels.</summary>
     public bool UseAllMonitors { get; set; } = true;
     public bool ShowWorkspaceBar { get; set; } = true;
+    public bool IndependentWorkspaces { get; set; }
     public bool Animations { get; set; } = true;
     /// <summary>Stop the clocks and meters while a game or video runs full screen.</summary>
     public bool PauseInFullscreen { get; set; } = true;
@@ -109,7 +126,7 @@ public sealed class PanelState
     public string Id { get; set; } = Workspace.NewId();
     /// <summary>Widget id (see BuiltInWidgets).</summary>
     public string Widget { get; set; } = "";
-    /// <summary>Stable monitor key; "primary" or an unknown key lands on the primary monitor.</summary>
+    /// <summary>Stable monitor key; disconnected screens keep their panels until they return.</summary>
     public string Monitor { get; set; } = MonitorKeys.Primary;
     public double X { get; set; }
     public double Y { get; set; }

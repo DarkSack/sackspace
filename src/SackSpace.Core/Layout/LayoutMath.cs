@@ -15,6 +15,10 @@ public static class LayoutMath
 
     public static double SnapToGrid(double value, double grid = Grid) => Math.Round(value / grid) * grid;
 
+    /// <summary>Physical cursor/work-area coordinates to DIPs, keeping where the panel was grabbed.</summary>
+    public static Rect DragToMonitor(Rect panel, Rect workArea, double scale, double cursorX, double cursorY, double grabX, double grabY) =>
+        panel.WithPosition((cursorX - workArea.X) / scale - grabX, (cursorY - workArea.Y) / scale - grabY);
+
     /// <summary>
     /// The panel moved to <paramref name="r"/>: its edges stick to the edges of the other
     /// panels (aligned or a gap apart) and of the area; if nothing is close, to the grid.

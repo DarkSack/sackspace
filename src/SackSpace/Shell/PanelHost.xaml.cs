@@ -8,6 +8,7 @@ using SackSpace.Core;
 using SackSpace.Core.Model;
 using SackSpace.Core.Themes;
 using SackSpace.Core.Widgets;
+using SackSpace.Interop;
 using SackSpace.Widgets;
 using Rect = SackSpace.Core.Rect;
 using WpfRect = System.Windows.Rect;
@@ -26,6 +27,8 @@ public partial class PanelHost : UserControl
     private Point _pressAt;
     private Rect _dragStart;
     private Point _mouseStart;
+    private int _dragZ;
+    private (MonitorInfo Monitor, Rect Bounds)? _drop;
     private FrameworkElement? _widget;
 
     public PanelState Panel { get; }
@@ -43,10 +46,10 @@ public partial class PanelHost : UserControl
 
         MoveThumb.DragStarted += (_, _) => BeginDrag();
         MoveThumb.DragDelta += (_, _) => DragMove();
-        MoveThumb.DragCompleted += (_, _) => EndDrag();
+        MoveThumb.DragCompleted += (_, e) => EndDrag(e.Canceled);
         ResizeThumb.DragStarted += (_, _) => BeginDrag();
         ResizeThumb.DragDelta += (_, _) => DragResize();
-        ResizeThumb.DragCompleted += (_, _) => EndDrag();
+        ResizeThumb.DragCompleted += (_, e) => EndDrag(e.Canceled);
         SettingsButton.Click += (_, _) => _host.OpenWidgetSettings(this);
         HideButton.Click += (_, _) => _host.HidePanel(this);
         RemoveButton.Click += (_, _) => _host.RemovePanel(this);
@@ -157,16 +160,23 @@ public partial class PanelHost : UserControl
     {
         _dragStart = Bounds;
         _mouseStart = Mouse.GetPosition(_host);
+        _dragZ = Panel.Z;
+        _drop = null;
         Panel.Z = _host.NextZ();
         Canvas.SetZIndex(this, Panel.Z);
         Shadow.Opacity = 1;
         Anim.ScaleTo(this, 1.015);
     }
 
-    private void DragMove()
+    private void DragMove() => DragMove(_host.PointToScreen(Mouse.GetPosition(_host)));
+
+    private void DragMove(Point cursor)
     {
-        var p = Mouse.GetPosition(_host);
-        var raw = _dragStart.WithPosition(_dragStart.X + p.X - _mouseStart.X, _dragStart.Y + p.Y - _mouseStart.Y);
+        var grab = new Point(_mouseStart.X - _dragStart.X, _mouseStart.Y - _dragStart.Y);
+        _drop = _host.Manager.PreviewPanelMove(Panel, _host.Monitor, cursor, grab);
+        var m = _host.Monitor;
+        var area = new Rect(m.WorkArea.Left, m.WorkArea.Top, m.WorkArea.Width, m.WorkArea.Height);
+        var raw = LayoutMath.DragToMonitor(_dragStart, area, m.Scale, cursor.X, cursor.Y, grab.X, grab.Y);
         Place(LayoutMath.SnapMove(raw, _host.OtherBounds(this), _host.LayoutBounds));
     }
 
@@ -181,10 +191,25 @@ public partial class PanelHost : UserControl
         Place(LayoutMath.SnapResize(raw, _host.OtherBounds(this), _host.LayoutBounds, Descriptor.MinWidth, Descriptor.MinHeight));
     }
 
-    private void EndDrag()
+    private void EndDrag(bool canceled)
     {
+        _host.Manager.ClearPanelDrop();
         Shadow.Opacity = 0.62;
         Anim.ScaleTo(this, 1);
+        if (canceled)
+        {
+            Place(_dragStart);
+            Panel.Z = _dragZ;
+            Canvas.SetZIndex(this, _dragZ);
+            _drop = null;
+            return;
+        }
+        if (_drop is { } drop)
+        {
+            _drop = null;
+            _host.Manager.MovePanel(Panel, drop.Monitor, drop.Bounds);
+            return;
+        }
         Panel.Bounds = Bounds;
         Panel.Monitor = _host.Monitor.Key;
         _host.Services.Session.MarkDirty();

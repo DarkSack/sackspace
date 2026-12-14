@@ -81,7 +81,7 @@ public sealed class SearchSheet : SheetBase
 
     /// <summary>Every "Accesos" item of every workspace, named after its group and workspace.</summary>
     private static List<Entry> Shortcuts(AppServices services) =>
-        services.Session.Config.Workspaces
+        services.Session.Config.CurrentWorkspaces
             .SelectMany(ws => ws.Panels.Where(p => p.Widget == BuiltInWidgets.Shortcuts)
                 .SelectMany(p => ShortcutItem.ReadAll(p.Settings)
                     .Select(i => new Entry(i.Name, i.Path, $"{ws.Name} › {p.Settings.GetString("title", "Accesos")}"))))

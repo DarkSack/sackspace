@@ -38,6 +38,10 @@ public sealed class AppServices
 
     private TwitchApi? _twitch;
     private ClipboardWatcher? _clipboard;
+    private SocialStreamClient? _socialStream;
+
+    public SocialStreamClient SocialStream => _socialStream ??= new(new Uri("http://127.0.0.1:17777/"));
+    public void StopSocialStream() => _socialStream?.Dispose();
 
     /// <summary>Clipboard history; starts listening the first time a panel asks.</summary>
     public ClipboardWatcher Clipboard => _clipboard ??= new ClipboardWatcher();

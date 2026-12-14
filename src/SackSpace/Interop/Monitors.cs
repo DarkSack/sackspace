@@ -17,9 +17,9 @@ public sealed record MonitorInfo(
     public string Label(int index) => $"Pantalla {index + 1}{(IsPrimary ? " (principal)" : "")} · {Bounds.Width}×{Bounds.Height}";
 
     /// <summary>Whether a panel saved with this monitor key belongs here.</summary>
-    public bool Owns(string panelMonitor, IReadOnlyList<MonitorInfo> all) =>
+    public bool Owns(string panelMonitor) =>
         panelMonitor == Key
-        || (IsPrimary && (panelMonitor == MonitorKeys.Primary || all.All(m => m.Key != panelMonitor)));
+        || (IsPrimary && panelMonitor == MonitorKeys.Primary);
 }
 
 internal static class Monitors

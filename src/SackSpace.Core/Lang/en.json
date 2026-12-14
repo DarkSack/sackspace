@@ -1,4 +1,12 @@
 {
+"Lista compartida": "Shared list",
+"Lista propia por pantalla": "Separate list for each display",
+"Lista de espacios": "Workspace list",
+"Cada pantalla recuerda su selección. Cada modalidad conserva su distribución. SackMix sigue la pantalla principal.": "Each display remembers its selection. Each mode keeps its layout. SackMix follows the main display.",
+"Pantalla guardada": "Saved display",
+" (desconectada)": " (disconnected)",
+"Seleccionado": "Selected",
+"Espacio {0} en la pantalla del puntero": "Workspace {0} on the display under the pointer",
 "Hay una versión nueva de SackSpace: {0}": "A new version of SackSpace is out: {0}",
 "La configuración estaba dañada: se recuperó la copia anterior.": "The settings were damaged: the previous copy was restored.",
 "La configuración estaba dañada y sin copia: se empezó de cero. El archivo dañado se guardó aparte.": "The settings were damaged and had no backup: SackSpace started fresh. The damaged file was kept aside.",
@@ -520,5 +528,17 @@
 "Apagado.": "Off.",
 "Falta {0}.": "{0} is missing.",
 "No trae ningún widget.": "It has no widgets.",
-"No es compatible con esta versión de SackSpace.": "Not compatible with this version of SackSpace."
+"No es compatible con esta versión de SackSpace.": "Not compatible with this version of SackSpace.",
+"Controla OBS y lee el chat multistream de Social Stream Ninja. Usa el servidor WebSocket de OBS y la API local de SSApp en tu PC.": "Control OBS and read Social Stream Ninja's multistream chat. Uses OBS WebSocket and SSApp's local API on your PC.",
+"Mostrar chat de Social Stream Ninja": "Show Social Stream Ninja chat",
+"Chat multistream": "Multistream chat",
+"Chat multistream de solo lectura": "Read-only multistream chat",
+"Abrir Social Stream Ninja": "Open Social Stream Ninja",
+"Conectado · esperando mensajes…": "Connected · waiting for messages…",
+"Solo lectura · últimos 100 mensajes": "Read only · last 100 messages",
+"Abre Social Stream Ninja y activa File › Local AI / Automation › Enable Local Control API.": "Open Social Stream Ninja and enable File › Local AI / Automation › Enable Local Control API.",
+"Instala Social Stream Ninja para ver el chat.": "Install Social Stream Ninja to see chat.",
+"No se pudo abrir Social Stream Ninja.": "Could not open Social Stream Ninja.",
+"OBS y chat multistream": "OBS and multistream chat",
+"El chat se lee de Social Stream Ninja en este equipo (127.0.0.1:17777). Solo se conservan 100 mensajes en memoria; se borran al cerrar SackSpace. No se envían mensajes desde el widget.": "Chat is read from Social Stream Ninja on this PC (127.0.0.1:17777). Only 100 messages are kept in memory and cleared when SackSpace closes. The widget does not send messages."
 }
