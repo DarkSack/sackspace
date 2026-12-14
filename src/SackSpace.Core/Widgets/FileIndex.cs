@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Enumeration;
+using System.Runtime;
 
 namespace SackSpace.Core.Widgets;
 
@@ -210,10 +211,23 @@ public sealed class FileIndex : IDisposable
                 w.Write(Version);
                 w.Write(0L); // where the folder table starts, filled in at the end
                 w.Write(0); // file count, idem
+                // Files come folder by folder: the folder's text is made once per folder, not once per file
+                // (909k files made as many throwaway strings, which the heap kept after the build).
+                string? lastDir = null;
+                var lastId = -1;
+                int DirId(ReadOnlySpan<char> d)
+                {
+                    if (lastDir is null || !d.SequenceEqual(lastDir))
+                    {
+                        lastDir = d.ToString();
+                        if (!dirs.TryGetValue(lastDir, out lastId)) dirs[lastDir] = lastId = dirs.Count;
+                    }
+                    return lastId;
+                }
                 foreach (var root in RootFolders())
                 {
-                    var e = new FileSystemEnumerable<(string Dir, string Name, long Bytes, long Modified)?>(root,
-                        (ref FileSystemEntry x) => x.IsDirectory ? null : (x.Directory.ToString(), x.FileName.ToString(), x.Length, x.LastWriteTimeUtc.UtcTicks),
+                    var e = new FileSystemEnumerable<(int Dir, string Name, long Bytes, long Modified)?>(root,
+                        (ref FileSystemEntry x) => x.IsDirectory ? null : (DirId(x.Directory), x.FileName.ToString(), x.Length, x.LastWriteTimeUtc.UtcTicks),
                         new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Hidden })
                     {
                         ShouldRecursePredicate = (ref FileSystemEntry x) => !Skip(x.FileName.ToString(), x.ToFullPath()),
@@ -221,8 +235,7 @@ public sealed class FileIndex : IDisposable
                     foreach (var entry in e)
                     {
                         if (entry is not { } f) continue;
-                        if (!dirs.TryGetValue(f.Dir, out var id)) dirs[f.Dir] = id = dirs.Count;
-                        w.Write(id);
+                        w.Write(f.Dir);
                         w.Write(f.Name);
                         w.Write(FileSearch.Normalize(f.Name));
                         w.Write(f.Bytes);
@@ -242,7 +255,10 @@ public sealed class FileIndex : IDisposable
             foreach (var p in _fresh.Keys) if (File.Exists(p) && File.GetCreationTimeUtc(p) < started) _fresh.TryRemove(p, out _);
             _gone.Clear();
             lock (_lock) { _loaded?.Dispose(); _loaded = null; } // the next search reads the new list
-            _log($"Índice de archivos: {count:N0} archivos en {dirs.Count:N0} carpetas, {(DateTime.UtcNow - started).TotalSeconds:0} s", null);
+            var folders = dirs.Count;
+            dirs = null!; // let the collection below take the folder table too
+            ReturnMemory();
+            _log($"Índice de archivos: {count:N0} archivos en {folders:N0} carpetas, {(DateTime.UtcNow - started).TotalSeconds:0} s", null);
         }
         catch (Exception ex) { _log("No se pudo crear el índice de archivos", ex); }
     }
@@ -385,11 +401,21 @@ public sealed class FileIndex : IDisposable
             {
                 _loaded.Dispose();
                 _loaded = null;
-                GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: true);
+                ReturnMemory();
             }
         }
         if (_paused() || Building) return;
         if (!Exists || DateTime.Now - File.GetLastWriteTime(_file) > MaxAge) _ = BuildAsync();
+    }
+
+    /// <summary>
+    /// Gives the memory of a build or of a dropped list back to Windows. A normal collection frees
+    /// the objects but the GC keeps the pages for later; the aggressive one decommits them.
+    /// </summary>
+    private static void ReturnMemory()
+    {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     /// <summary>Turned off: the list of names leaves the disk too.</summary>

@@ -41,9 +41,9 @@ Para saber que una ventana abierta corresponde a una fijada, se compara en este 
 
 Sin coincidencia, la ventana es un elemento `running` agrupado por su AUMID o, si no tiene, por la ruta del exe.
 
-## Rastreador de ventanas (`IWindowTracker`)
+## Rastreador de ventanas (`WindowTracker`)
 
-Servicio nuevo en `Services/`, compartido por todos los Docks.
+Servicio en `Services/WindowTracker.cs`, compartido por todos los Docks. Está hecho desde la Fase 3. Usa su propia ventana de solo mensajes, y se comprobó con el prototipo que así recibe los avisos de ventana creada, retitulada y cerrada. La agrupación y la identidad de cada app están en `SackSpace.Core/Dock/DockGrouping.cs`, con pruebas.
 
 - **Arranque:** `EnumWindows`.
 - **Cambios:** `RegisterShellHookWindow` en la ventana de solo mensajes de los atajos. Mensajes: `HSHELL_WINDOWCREATED`, `HSHELL_WINDOWDESTROYED`, `HSHELL_WINDOWACTIVATED` / `HSHELL_RUDEAPPACTIVATED`, `HSHELL_FLASH`, `HSHELL_REDRAW` (título o icono). No hay sondeo.

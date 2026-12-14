@@ -1,0 +1,48 @@
+# Fase 3: núcleo (en curso)
+
+| Parte | Estado |
+|---|---|
+| Memoria del índice de archivos | Hecho |
+| Contrato de widgets v2 en el núcleo | Hecho (metadatos; nadie los lee hasta la Fase 4) |
+| Rastreador de ventanas y agrupación del Dock | Hecho |
+| Visibilidad en las suscripciones | Ya cubierta, sin cambios (ver abajo) |
+| Módulos en carpetas | Ya cubierto: `Services/`, `Widgets/`, `Shell/`, `Interop/` y `Theming/` existen; `Dock/` llega con el Dock |
+| Perfiles para importar y exportar | Pendiente |
+| PluginHost v1 | Pendiente |
+
+## Índice de archivos
+
+La Fase 0 vio que construir el índice dejaba unos 64 MB retenidos. Tenía dos causas:
+
+- **Un texto de carpeta por cada archivo.** Se creaban 1,4 millones de textos desechables; ahora se crea uno por carpeta (165 000).
+- **El GC guardaba las páginas.** Después de construir, o de soltar la lista tras 2 minutos sin búsquedas, ahora hay una recolección agresiva (`GCCollectionMode.Aggressive`, que compacta y devuelve las páginas a Windows).
+
+Medido con `medir.ps1` en el mismo equipo y con la misma compilación (`dotnet build -c Release`), sin la instancia real de por medio:
+
+| Prueba | Antes | Después |
+|---|---|---|
+| Configuración real, búsqueda apagada | 100 MB | 99 MB |
+| Configuración real, tras construir el índice | **164 MB** | **81 MB** |
+
+Construir sigue tardando lo mismo (31 a 40 s para 1,4 millones de archivos). La recolección agresiva para la app un momento, una vez cada 12 horas o al soltar la lista.
+
+Con el índice construido queda por debajo de no tener índice porque la recolección agresiva compacta también el resto del montón. Hacer una al terminar de arrancar podría bajar la base unos 18 MB; queda anotado para la Fase 6.
+
+La regla de Rust del plan (índice por encima de 60 MB tras arreglarlo en C#) **no se cumple**: el índice ya no retiene memoria mientras nadie busca.
+
+Prueba nueva: `FileIndexTests`. Comprueba que cada archivo conserva su carpeta, que se saltan las carpetas excluidas y que la construcción no informa errores. Durante el trabajo detectó un fallo real del arreglo.
+
+## Visibilidad en las suscripciones
+
+No hizo falta cambiar nada:
+
+- Ningún widget tiene temporizadores propios. Usan `ClockTicker` y `SystemSampler`, que se detienen con pantalla completa y con la sesión bloqueada. OBS y Almacenamiento escuchan además `ActivityGovernor.PausedChanged`.
+- Al cambiar de espacio, las vistas de los paneles se desechan y sueltan sus suscripciones.
+
+`WidgetContext.Visible` llegará en la Fase 4. Hará falta cuando exista una superficie (el desplegable del Dock) que se oculta sin desechar su vista.
+
+## Rastreador de ventanas
+
+- `Services/WindowTracker.cs` usa su propia ventana de solo mensajes. Con el prototipo (que ahora usa este mismo código) se vio que recibe los avisos de ventana creada, retitulada y cerrada.
+- Las llamadas a Win32 nuevas están en `Native`. Las de COM (AppUserModelID y escritorios virtuales) están en `Interop/AppWindows.cs`.
+- `SackSpace.Core/Dock/DockGrouping.cs` reparte las ventanas entre las apps fijadas por AppUserModelID, ruta del exe o carpeta del juego. `DockGroupingTests` lo prueba, también que `Juego2` no cuenta como `Juego`.

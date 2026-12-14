@@ -13,5 +13,10 @@
     <Compile Include="..\..\src\SackSpace\Interop\Native.cs" Link="Shared\Native.cs" />
     <Compile Include="..\..\src\SackSpace\Interop\ShellIcons.cs" Link="Shared\ShellIcons.cs" />
     <Compile Include="..\..\src\SackSpace\Shell\BakedShadow.cs" Link="Shared\BakedShadow.cs" />
+    <Compile Include="..\..\src\SackSpace\Interop\AppWindows.cs" Link="Shared\AppWindows.cs" />
+    <Compile Include="..\..\src\SackSpace\Services\WindowTracker.cs" Link="Shared\WindowTracker.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SackSpace.Core\SackSpace.Core.csproj" />
   </ItemGroup>
 </Project>

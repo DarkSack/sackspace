@@ -7,20 +7,28 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using SackSpace.Core.Dock;
 using SackSpace.Interop;
+using SackSpace.Services;
 using SackSpace.Shell;
 
 namespace DockPrototipo;
 
-internal sealed record Pinned(string Name, string Path, string? Aumid = null);
+internal static class Win32
+{
+    public const int GWL_EXSTYLE = Native.GWL_EXSTYLE, SW_MINIMIZE = Native.SW_MINIMIZE, SW_RESTORE = Native.SW_RESTORE;
+    public const long WS_EX_TOOLWINDOW = Native.WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x08000000;
+    public static bool ShowWindow(IntPtr h, int cmd) => Native.ShowWindow(h, cmd);
+    public static string Title(IntPtr h) => AppWindows.Title(h);
+}
 
 /// <summary>One icon in the Dock: a pinned app (maybe running) or a running app that is not pinned.</summary>
 internal sealed class DockItem
 {
     public required string Name;
     public required string IconSource;
-    public Pinned? Pin;
-    public List<TrackedWindow> Windows = new();
+    public PinnedApp? Pin;
+    public List<OpenWindow> Windows = new();
     public readonly ScaleTransform Scale = new();
     public readonly TranslateTransform Shift = new();
     public FrameworkElement View = null!;
@@ -35,7 +43,7 @@ internal sealed class DockWindow : Window
 {
     private const double IconSize = 48, Gap = 8, Magnification = 1.45, Radius = 2, PadX = 70, PadTop = 40, PadBottom = 10;
 
-    private readonly List<Pinned> _pinned;
+    private readonly List<PinnedApp> _pinned;
     private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 7, 0, 7) };
     private readonly List<DockItem> _items = new();
     private readonly DispatcherTimer _rebuild;
@@ -45,7 +53,10 @@ internal sealed class DockWindow : Window
     public static bool LowQualityIcons, DwmTransparency, SimpleHover;
     public int MagnifyCalls { get; private set; }
 
-    public DockWindow(List<Pinned> pinned, string? benchOut)
+    public int Changes { get; private set; }
+    public double EnumMs { get; private set; }
+
+    public DockWindow(List<PinnedApp> pinned, string? benchOut)
     {
         _pinned = pinned;
         _benchOut = benchOut;
@@ -94,8 +105,10 @@ internal sealed class DockWindow : Window
             }
             var ex = (long)Native.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE);
             Native.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, (IntPtr)(ex | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE));
-            _tracker = new WindowTracker(HwndSource.FromHwnd(hwnd)!);
-            _tracker.Changed += () => { _rebuild.Stop(); _rebuild.Start(); };
+            var sw = Stopwatch.StartNew();
+            _tracker = new WindowTracker();
+            EnumMs = sw.Elapsed.TotalMilliseconds;
+            _tracker.Changed += () => { Changes++; Bench.Log($"cambio: {_tracker.Windows.Count} ventanas"); _rebuild.Stop(); _rebuild.Start(); };
             Rebuild();
             Bench.Log($"listo {Describe()}");
             // Here and not in Loaded: with SizeToContent this window raises Loaded before SourceInitialized.
@@ -132,17 +145,13 @@ internal sealed class DockWindow : Window
     /// <summary>Groups the open windows under their pinned app or by AUMID/exe, then rebuilds the icons.</summary>
     private void Rebuild()
     {
-        var items = _pinned.Select(p => new DockItem { Name = p.Name, Pin = p, IconSource = IconSourceOf(p.Path, p.Aumid) }).ToList();
-        foreach (var w in _tracker!.Windows.OrderBy(w => w.Hwnd.ToInt64()))
+        var items = DockGrouping.Group(_pinned, _tracker!.Windows.OrderBy(w => w.Handle)).Select(g => new DockItem
         {
-            var owner = items.FirstOrDefault(i => Matches(i, w));
-            if (owner is null)
-            {
-                owner = new DockItem { Name = w.Title, IconSource = IconSourceOf(w.Path, w.Aumid) };
-                items.Add(owner);
-            }
-            owner.Windows.Add(w);
-        }
+            Name = g.Pinned?.Name ?? g.Windows[0].Title,
+            Pin = g.Pinned,
+            Windows = g.Windows.ToList(),
+            IconSource = g.Pinned is { } p ? IconSourceOf(p.Target, p.Aumid) : IconSourceOf(g.Windows[0].Path, g.Windows[0].Aumid),
+        }).ToList();
 
         _items.Clear();
         _row.Children.Clear();
@@ -152,14 +161,6 @@ internal sealed class DockWindow : Window
             _items.Add(item);
             _row.Children.Add(item.View);
         }
-    }
-
-    private static bool Matches(DockItem item, TrackedWindow w)
-    {
-        if (item.Pin is { } p)
-            return (p.Aumid is not null && p.Aumid == w.Aumid)
-                || (w.Path is not null && string.Equals(System.IO.Path.GetFullPath(p.Path), w.Path, StringComparison.OrdinalIgnoreCase));
-        return item.Windows.Count > 0 && item.Windows[0].Key == w.Key;
     }
 
     private static string IconSourceOf(string? path, string? aumid) =>
@@ -180,7 +181,7 @@ internal sealed class DockWindow : Window
             VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -6),
             Visibility = item.Windows.Count > 0 ? Visibility.Visible : Visibility.Hidden,
         };
-        if (item.Windows.Any(w => _tracker!.Flashing.Contains(w.Hwnd))) item.Dot.Fill = Brushes.Orange;
+        if (item.Windows.Any(w => _tracker!.Flashing.Contains((IntPtr)w.Handle))) item.Dot.Fill = Brushes.Orange;
 
         var cell = new Grid
         {
@@ -243,14 +244,14 @@ internal sealed class DockWindow : Window
         Bench.Log($"click {item.Name} windows={item.Windows.Count}");
         if (item.Windows.Count == 0) { Launch(item); return; }
         var fg = Native.GetForegroundWindow();
-        var current = item.Windows.FindIndex(w => w.Hwnd == fg);
+        var current = item.Windows.FindIndex(w => w.Handle == fg.ToInt64());
         if (item.Windows.Count == 1 && current == 0)
         {
             Win32.ShowWindow(fg, Win32.SW_MINIMIZE);
             Bench.Log($"minimize {item.Name}");
             return;
         }
-        var next = item.Windows[(current + 1) % item.Windows.Count].Hwnd;
+        var next = (IntPtr)item.Windows[(current + 1) % item.Windows.Count].Handle;
         if (Native.IsIconic(next)) Win32.ShowWindow(next, Win32.SW_RESTORE);
         var ok = Native.SetForegroundWindow(next);
         Bench.Log($"activate {item.Name}: SetForegroundWindow={ok} foreground={(Native.GetForegroundWindow() == next ? "ok" : "otra")} iconic={Native.IsIconic(next)}");
@@ -262,7 +263,7 @@ internal sealed class DockWindow : Window
         try
         {
             if (item.Pin is { } p)
-                Process.Start(new ProcessStartInfo(p.Aumid is null ? p.Path : "explorer.exe", p.Aumid is null ? "" : $"shell:AppsFolder\\{p.Aumid}") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(p.Aumid is null ? p.Target : "explorer.exe", p.Aumid is null ? "" : $"shell:AppsFolder\\{p.Aumid}") { UseShellExecute = true });
             else if (item.Windows.FirstOrDefault()?.Path is { } path)
                 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }

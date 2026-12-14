@@ -9,7 +9,7 @@ Se añaden propiedades `init` al registro. El constructor posicional no cambia, 
 ```csharp
 [Flags] public enum WidgetSurface { Panel = 1, Dock = 2, Popover = 4 }
 
-public enum WidgetCategory { Sistema, Productividad, Multimedia, Red, Personalizacion, Entretenimiento, Integraciones }
+public enum WidgetCategory { System, Productivity, Media, Network, Personalization, Entertainment, Integrations }
 
 [Flags]
 public enum WidgetPermission
@@ -26,13 +26,15 @@ public enum WidgetPermission
 
 public sealed record WidgetDescriptor(/* los 9 campos de hoy */)
 {
-    public WidgetCategory Category { get; init; } = WidgetCategory.Productividad;
+    public WidgetCategory Category { get; init; } = WidgetCategory.Productivity;
     public WidgetSurface Surfaces { get; init; } = WidgetSurface.Panel;
     public WidgetPermission Permissions { get; init; }
     /// <summary>Ancho en el Dock, en iconos (1 a 4).</summary>
     public int DockSlots { get; init; } = 1;
 }
 ```
+
+> **Hecho en la Fase 3:** las enumeraciones, las cuatro propiedades y la tabla de abajo ya están en `SackSpace.Core/Widgets/WidgetDescriptor.cs`. Todavía nadie las lee: la galería y el Dock las usarán en la Fase 4. Las categorías de la tabla van en español; en el código, en inglés.
 
 ### Los 18 widgets actuales
 

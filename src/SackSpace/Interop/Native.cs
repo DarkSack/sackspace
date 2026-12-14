@@ -90,6 +90,31 @@ public static partial class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
 
+    public const uint GW_OWNER = 4;
+    public const int SW_MINIMIZE = 6, SW_RESTORE = 9;
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+    public static partial int GetWindowTextLength(IntPtr hwnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindow(IntPtr hwnd, int cmd);
+
+    /// <summary>The window gets the "SHELLHOOK" message when top-level windows are created, destroyed, activated, retitled or flash.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RegisterShellHookWindow(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DeregisterShellHookWindow(IntPtr hwnd);
+
     public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr data);
 
     [DllImport("user32.dll")]

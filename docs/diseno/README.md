@@ -9,6 +9,7 @@ Especificación de lo que se construye en las fases 3 a 5 del plan de evolución
 | [liquid-glass.md](liquid-glass.md) | Materiales, tokens del tema v2, movimiento y accesibilidad |
 | [perfiles.md](perfiles.md) | Exportar e importar la configuración y cómo se reparten las pantallas |
 | [adr-0001-dock.md](adr-0001-dock.md) | Fase 2: medición del prototipo del Dock y la decisión técnica |
+| [fase3.md](fase3.md) | Fase 3: qué está hecho del núcleo, con la medición del índice |
 
 ## Decisiones tomadas (13-dic-2026)
 
@@ -18,7 +19,7 @@ Especificación de lo que se construye en las fases 3 a 5 del plan de evolución
 | D2 | La temperatura de la CPU se lee de **LibreHardwareMonitor** si está abierto. SackSpace no instala controladores. | Sin LHM, la tarjeta de CPU no muestra temperatura. La de la GPU va por ADLX o NVML. |
 | D3 | Los plugins de terceros corren **aislados por defecto**, un proceso por plugin. | Los de confianza pueden seguir dentro del proceso si el usuario lo elige (ver widgets-v2.md). |
 | D4 | Windows 10 2004+ queda **sin garantías**: arranca y usa el cristal propio, pero solo se prueba en Windows 11. | Mica solo en Windows 11 22H2+. No se hacen arreglos específicos para Windows 10. |
-| D5 | **Sin Rust.** La base de .NET con WPF pesa 68 MB privados (Fase 0). | El índice de archivos se optimiza en C# (Fase 3). Rust solo si después sigue reteniendo más de 60 MB. |
+| D5 | **Sin Rust.** La base de .NET con WPF pesa 68 MB privados (Fase 0). | El índice de archivos ya se optimizó en C# (Fase 3: de 164 a 81 MB), así que Rust queda descartado. |
 
 ## Qué cambia respecto a hoy
 

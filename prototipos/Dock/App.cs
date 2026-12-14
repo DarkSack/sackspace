@@ -7,7 +7,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using SackSpace.Core.Dock;
 using SackSpace.Interop;
+using SackSpace.Services;
 
 namespace DockPrototipo;
 
@@ -39,7 +41,7 @@ internal static class App
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         if (Arg("--mica") is { } micaOut) return app.Run(MicaTest.Create(micaOut));
 
-        var pinned = new List<Pinned>
+        var pinned = new List<PinnedApp>
         {
             new("Explorador", @"C:\Windows\explorer.exe"),
             new("Bloc de notas", @"C:\Windows\System32\notepad.exe"),
@@ -76,15 +78,15 @@ internal static class Bench
         await Task.Delay(5000);
         Mem("inicio");
         lines.Add($"ventanas={tracker.Windows.Count}");
-        lines.Add($"enumMs={tracker.EnumMs:F2}");
+        lines.Add($"enumMs={dock.EnumMs:F2}");
 
         p.Refresh();
         var t0 = p.TotalProcessorTime;
-        var ev0 = tracker.Events;
+        var ev0 = dock.Changes;
         await Task.Delay(20000);
         p.Refresh();
         lines.Add($"quieto.cpuMs20s={(p.TotalProcessorTime - t0).TotalMilliseconds:F0}");
-        lines.Add($"quieto.eventosShell={tracker.Events - ev0}");
+        lines.Add($"quieto.cambios={dock.Changes - ev0}");
         Mem("quieto");
 
         foreach (var hz in new[] { 60, 30 })
@@ -113,8 +115,7 @@ internal static class Bench
             Mem($"aumento{hz}");
         }
 
-        lines.Add($"eventosShell={tracker.Events}");
-        lines.Add($"eventosMsTotal={tracker.EventMs:F2}");
+        lines.Add($"cambios={dock.Changes}");
         lines.Add($"render={RenderOptions.ProcessRenderMode} lowq={DockWindow.LowQualityIcons} dwm={DockWindow.DwmTransparency} simple={DockWindow.SimpleHover} tier={RenderCapability.Tier >> 16}");
         lines.Add($"filaAnchoDip={dock.RowWidth:F0}");
         lines.Add($"ventanaDip={dock.ActualWidth:F0}x{dock.ActualHeight:F0}");
