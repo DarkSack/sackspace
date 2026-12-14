@@ -149,7 +149,7 @@ public static class ProfilePackage
         return map;
     }
 
-    /// <summary>Moves panels, screen lists and per-screen blur from the profile's monitor keys to this PC's.</summary>
+    /// <summary>Moves panels, screen lists, per-screen blur and the Dock's screens from the profile's monitor keys to this PC's.</summary>
     public static void Remap(AppConfig config, IReadOnlyDictionary<string, string> map)
     {
         // A profile screen left out keeps its key; if this PC uses that key for another screen, rename it.
@@ -157,6 +157,7 @@ public static class ProfilePackage
         var keys = config.Displays.Keys
             .Concat(config.AllWorkspaces.SelectMany(w => w.Panels).Select(p => p.Monitor))
             .Concat(config.Appearance.BlurByMonitor?.Keys ?? Enumerable.Empty<string>())
+            .Concat(config.Dock.MonitorList)
             .Where(k => k != MonitorKeys.Primary).Distinct().ToList();
         var full = keys.ToDictionary(k => k, k => map.TryGetValue(k, out var to) ? to : targets.Contains(k) ? k + "|perfil" : k);
 
@@ -165,6 +166,7 @@ public static class ProfilePackage
         config.Displays = config.Displays.ToDictionary(p => Key(p.Key), p => p.Value);
         if (config.Appearance.BlurByMonitor is { } blur)
             config.Appearance.BlurByMonitor = blur.ToDictionary(p => Key(p.Key), p => p.Value);
+        if (config.Dock.MonitorList is { Length: > 0 } dockScreens) config.Dock.Monitors = string.Join(';', dockScreens.Select(Key));
     }
 
     private static (double X, double Y) Offset(ProfileMonitor m, IReadOnlyList<ProfileMonitor> all)

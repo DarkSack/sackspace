@@ -19,19 +19,22 @@ internal static class AppWindows
         return sb.ToString();
     }
 
-    /// <summary>Shown where the taskbar would show it: visible, titled, unowned, not a tool window, not cloaked, on this virtual desktop.</summary>
-    public static bool IsAppWindow(IntPtr h)
+    /// <summary>Shown where the taskbar would show it: visible, titled, unowned, not a tool window, not cloaked, on this virtual desktop
+    /// (or on any, when onlyThisDesktop is false: the shell cloaks the windows of the other desktops).</summary>
+    public static bool IsAppWindow(IntPtr h, bool onlyThisDesktop = true)
     {
         if (!Native.IsWindowVisible(h) || Native.GetWindowTextLength(h) == 0) return false;
         var owner = Native.GetWindow(h, Native.GW_OWNER);
         if (owner != IntPtr.Zero && Native.IsWindowVisible(owner)) return false;
         var ex = (long)Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE);
         if ((ex & Native.WS_EX_TOOLWINDOW) != 0 && (ex & Native.WS_EX_APPWINDOW) == 0) return false;
-        if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
+        var here = true;
         if (Desktops.Value is { } d)
-            try { if (d.IsWindowOnCurrentVirtualDesktop(h, out var here) == 0 && !here) return false; }
+            try { if (d.IsWindowOnCurrentVirtualDesktop(h, out var on) == 0) here = on; }
             catch (COMException) { }
-        return true;
+        var cloaked = Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out var c, sizeof(int)) == 0 && c != 0;
+        if (cloaked && (onlyThisDesktop || here)) return false;
+        return here || !onlyThisDesktop;
     }
 
     /// <summary>The window's AppUserModelID (Store apps, and desktop apps that set one); null when it has none.</summary>

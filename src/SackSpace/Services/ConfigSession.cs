@@ -17,8 +17,9 @@ public enum ChangeKind
     Hotkeys = 16,
     /// <summary>Workspaces were added, renamed, recoloured or reordered.</summary>
     WorkspaceList = 32,
+    Dock = 64,
     /// <summary>The whole config was replaced (import, reset).</summary>
-    All = 63,
+    All = 127,
 }
 
 /// <summary>

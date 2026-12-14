@@ -29,7 +29,9 @@ public sealed class TimerService
     }
 
     private IEnumerable<PanelState> Timers =>
-        _session.Config.CurrentWorkspaces.SelectMany(w => w.Panels).Where(p => p.Widget == BuiltInWidgets.Timer);
+        _session.Config.CurrentWorkspaces.SelectMany(w => w.Panels)
+            .Concat(_session.Config.Dock.Items.Where(i => i.Kind == DockKind.Widget).Select(i => i.AsPanel))
+            .Where(p => p.Widget == BuiltInWidgets.Timer);
 
     /// <summary>After a timer started, paused or was reset.</summary>
     public void Reschedule()

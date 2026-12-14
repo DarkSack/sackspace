@@ -24,6 +24,28 @@ public sealed class WidgetFactory(WidgetDescriptor descriptor, Func<WidgetContex
     public FrameworkElement Create(WidgetContext context) => create(context);
 }
 
+/// <summary>
+/// The Dock's surfaces (docs/diseno/widgets-v2.md). A factory without it only offers Panel,
+/// whatever its descriptor says.
+/// </summary>
+public interface IWidgetSurfaces
+{
+    /// <summary>As tall as a Dock icon and DockSlots icons wide.</summary>
+    FrameworkElement CreateMini(WidgetContext context);
+    /// <summary>The popover's view; null = the panel view at its default size.</summary>
+    FrameworkElement? CreatePopover(WidgetContext context);
+}
+
+/// <summary>A built-in factory with a Dock mini view; the popover is the panel view.</summary>
+public sealed class DockWidgetFactory(WidgetDescriptor descriptor, Func<WidgetContext, FrameworkElement> create, Func<WidgetContext, FrameworkElement> mini)
+    : IWidgetFactory, IWidgetSurfaces
+{
+    public WidgetDescriptor Descriptor { get; } = descriptor;
+    public FrameworkElement Create(WidgetContext context) => create(context);
+    public FrameworkElement CreateMini(WidgetContext context) => mini(context);
+    public FrameworkElement? CreatePopover(WidgetContext context) => null;
+}
+
 /// <summary>What a widget can reach: its own panel and data, the shared services and its screen.</summary>
 public sealed class WidgetContext(PanelState panel, AppServices services, HostView host)
 {
@@ -42,6 +64,27 @@ public sealed class WidgetContext(PanelState panel, AppServices services, HostVi
 
     /// <summary>Makes the panel this tall, and this wide if given (it stays inside the screen).</summary>
     public void Resize(double height, double? width = null) => Host.ResizePanel(Panel, height, width);
+
+    /// <summary>Where this view shows: a panel, the Dock or the Dock's popover.</summary>
+    public WidgetSurface Surface { get; init; } = WidgetSurface.Panel;
+
+    /// <summary>Really seen: false while the Dock is hidden. Panels are disposed instead, so for them it stays true.</summary>
+    public bool Visible { get; private set; } = true;
+    public event Action<bool>? VisibleChanged;
+
+    internal void SetVisible(bool visible)
+    {
+        if (visible == Visible) return;
+        Visible = visible;
+        VisibleChanged?.Invoke(visible);
+    }
+
+    /// <summary>Runs start now if visible and whenever it becomes visible, stop when it stops being so; the caller still stops on Dispose.</summary>
+    public void WhileVisible(Action start, Action stop)
+    {
+        if (Visible) start();
+        VisibleChanged += v => { if (v) start(); else stop(); };
+    }
 }
 
 public static class WidgetRegistry
@@ -52,6 +95,10 @@ public static class WidgetRegistry
 
     public static IWidgetFactory? Find(string id) => Factories.GetValueOrDefault(id);
 
+    /// <summary>Widgets that can go in the Dock: they say so and their factory has a mini view.</summary>
+    public static IReadOnlyList<WidgetDescriptor> ForDock =>
+        All.Where(d => d.Surfaces.HasFlag(WidgetSurface.Dock) && Find(d.Id) is IWidgetSurfaces).ToList();
+
     /// <summary>Registered widgets in the gallery's order.</summary>
     public static IReadOnlyList<WidgetDescriptor> All =>
         BuiltInWidgets.All.Where(d => Factories.ContainsKey(d.Id))
@@ -61,17 +108,17 @@ public static class WidgetRegistry
     public static void RegisterBuiltIns()
     {
         WidgetDescriptor D(string id) => BuiltInWidgets.Find(id)!;
-        Register(new WidgetFactory(D(BuiltInWidgets.Clock), c => new ClockWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Clock), c => new ClockWidget(c), c => new DockMinis.Clock(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Calendar), c => new CalendarWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Notes), c => new NotesWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Tasks), c => new TasksWidget(c)));
-        Register(new WidgetFactory(D(BuiltInWidgets.SystemMonitor), c => new SystemMonitorWidget(c)));
-        Register(new WidgetFactory(D(BuiltInWidgets.Media), c => new MediaWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.SystemMonitor), c => new SystemMonitorWidget(c), c => new DockMinis.Cpu(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Media), c => new MediaWidget(c), c => new DockMinis.Media(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Shortcuts), c => new ShortcutsWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Disks), c => new DisksWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Network), c => new NetworkWidget(c)));
-        Register(new WidgetFactory(D(BuiltInWidgets.Weather), c => new WeatherWidget(c)));
-        Register(new WidgetFactory(D(BuiltInWidgets.Timer), c => new TimerWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Weather), c => new WeatherWidget(c), c => new DockMinis.Weather(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Timer), c => new TimerWidget(c), c => new DockMinis.Timer(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Schedule), c => new ScheduleWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Usage), c => new AiUsageWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Storage), c => new StorageWidget(c)));

@@ -20,6 +20,9 @@ public sealed class ActivityGovernor
     public bool PauseInFullscreen { get; set; } = true;
     public bool Paused => _paused;
     public event Action<bool>? PausedChanged;
+    /// <summary>A game or video fills a screen (whether or not the widgets pause for it).</summary>
+    public bool Fullscreen => _fullscreen;
+    public event Action<bool>? FullscreenChanged;
     /// <summary>Another window came to the front (its handle).</summary>
     public event Action<IntPtr>? Foreground;
     /// <summary>Every few seconds and on window events: time to look at what covers the screens.</summary>
@@ -49,7 +52,8 @@ public sealed class ActivityGovernor
 
     private void Check()
     {
-        _fullscreen = Native.SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+        var fullscreen = Native.SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+        if (fullscreen != _fullscreen) { _fullscreen = fullscreen; FullscreenChanged?.Invoke(fullscreen); }
         Update();
         WindowsMayHaveChanged?.Invoke();
     }

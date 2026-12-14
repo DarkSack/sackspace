@@ -39,6 +39,9 @@ internal static partial class ShellNames
             : name;
     }
 
+    /// <summary>A packaged app's name as Start shows it ("Terminal"); null if the shell does not know it.</summary>
+    public static string? AppName(string aumid) => ShellObjectName($"shell:AppsFolder\\{aumid}");
+
     /// <summary>"Papelera de reciclaje" for "::{645FF040-…}": SHGetFileInfo only takes these as an item id list.</summary>
     private static string? ShellObjectName(string parsingName)
     {

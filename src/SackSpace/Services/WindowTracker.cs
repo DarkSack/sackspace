@@ -25,6 +25,22 @@ public sealed class WindowTracker : IDisposable
     public IReadOnlySet<IntPtr> Flashing => _flashing;
     public event Action? Changed;
 
+    /// <summary>Off: windows on the other virtual desktops count too. Setting it lists the windows again.</summary>
+    public bool OnlyThisDesktop
+    {
+        get => _onlyThisDesktop;
+        set { if (value != _onlyThisDesktop) { _onlyThisDesktop = value; Refresh(); } }
+    }
+    private bool _onlyThisDesktop = true;
+
+    /// <summary>Lists every window again (after a switch of virtual desktop, which sends no shell message).</summary>
+    public void Refresh()
+    {
+        _windows.Clear();
+        Native.EnumWindows((h, _) => { Consider(h); return true; }, IntPtr.Zero);
+        Changed?.Invoke();
+    }
+
     public WindowTracker()
     {
         _source = new HwndSource(new HwndSourceParameters("SackSpaceWindowTracker") { ParentWindow = Native.HWND_MESSAGE, WindowStyle = 0 });
@@ -39,6 +55,14 @@ public sealed class WindowTracker : IDisposable
         if (msg != _shellMessage) return IntPtr.Zero;
         var code = (int)wParam.ToInt64();
         var target = lParam;
+        // shortcut: a switch of virtual desktop sends no shell message; a window we did not list coming
+        // to the front is the sign, so everything is listed again. Upgrade: IVirtualDesktopNotification (undocumented).
+        if (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED && target != IntPtr.Zero && !_windows.ContainsKey(target) && AppWindows.IsAppWindow(target))
+        {
+            _flashing.Remove(target);
+            Refresh();
+            return IntPtr.Zero;
+        }
         var changed = code switch
         {
             HSHELL_WINDOWDESTROYED => _windows.Remove(target) | _flashing.Remove(target),
@@ -57,7 +81,7 @@ public sealed class WindowTracker : IDisposable
     /// <summary>Adds, refreshes or drops one window; true when the list changed.</summary>
     private bool Consider(IntPtr h)
     {
-        if (!AppWindows.IsAppWindow(h)) return _windows.Remove(h);
+        if (!AppWindows.IsAppWindow(h, _onlyThisDesktop)) return _windows.Remove(h);
         Native.GetWindowThreadProcessId(h, out var pid);
         if (pid == _ownPid) return false;
         var title = AppWindows.Title(h);

@@ -110,6 +110,8 @@ public sealed class ConfigStore(string folder)
         c.Displays ??= [];
         foreach (var key in c.Displays.Where(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is null).Select(p => p.Key).ToList()) c.Displays.Remove(key);
         c.Hotkeys ??= [];
+        c.Dock ??= new DockSettings();
+        c.Dock.Normalize();
 
         foreach (var list in new[] { c.Workspaces }.Concat(c.Displays.Values.Where(d => d.OwnWorkspaces is not null).Select(d => d.OwnWorkspaces!)))
         {

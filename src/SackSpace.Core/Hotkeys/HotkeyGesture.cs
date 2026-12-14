@@ -93,6 +93,7 @@ public static class HotkeyActions
     public const string Previous = "previous";
     public const string Settings = "settings";
     public const string Search = "search";
+    public const string Dock = "dock";
     public const int WorkspaceSlots = 9;
 
     public static string Workspace(int number) => "workspace" + number;
@@ -111,6 +112,7 @@ public static class HotkeyActions
             [Previous] = "Ctrl+Alt+Left",
             [Settings] = "Ctrl+Alt+Shift+S",
             [Search] = "Ctrl+Alt+Shift+F",
+            [Dock] = "Ctrl+Alt+Shift+D",
         };
         for (var i = 1; i <= WorkspaceSlots; i++) d[Workspace(i)] = $"Ctrl+Alt+Shift+{i}";
         return d;
@@ -124,6 +126,7 @@ public static class HotkeyActions
         Previous => Loc.T("Espacio anterior"),
         Settings => Loc.T("Abrir los ajustes"),
         Search => Loc.T("Buscar y abrir una app, un juego, un acceso o un archivo"),
+        Dock => Loc.T("Llevar el teclado al Dock"),
         _ when action.StartsWith("workspace", StringComparison.Ordinal) => Loc.T("Ir al espacio {0}", action["workspace".Length..]),
         _ => action,
     };

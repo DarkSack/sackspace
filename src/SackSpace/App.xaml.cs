@@ -30,6 +30,7 @@ public partial class App : Application
     private EventWaitHandle? _wake;
     private AppServices? _s;
     private TrayIcon? _tray;
+    private Docking.DockManager? _dock;
     private GeneralSettings _lastGeneral = new();
     private bool _exiting;
 
@@ -126,6 +127,8 @@ public partial class App : Application
         if (config.General.StartWithWindows) Autostart.Apply(true); // keeps the path right after an update
         _tray = new TrayIcon(s, Quit);
         s.Timers.Notify = _tray.Notify;
+        _dock = new Docking.DockManager(s);
+        _dock.Apply();
         _ = new AutoSwitcher(s);
         s.Play = new PlayTracker(s);
         if (config.General.FileSearch) s.Files = NewFileIndex(s);
@@ -160,7 +163,12 @@ public partial class App : Application
                 primary?.ShowSnackbar(Loc.T("La configuración estaba dañada y sin copia: se empezó de cero. El archivo dañado se guardó aparte."));
                 break;
             case LoadOutcome.Created:
-                primary?.ShowSnackbar(Loc.T("SackSpace ya está en tu escritorio. Mantén pulsado un panel para moverlo."));
+                // dock.md: a new install is asked once; configs from before the Dock keep it off.
+                primary?.ShowSnackbar(Loc.T("SackSpace ya está en tu escritorio. ¿Quieres también un Dock con tus apps?"), Loc.T("Activar el Dock"), () =>
+                {
+                    s.Session.Config.Dock.Enabled = true;
+                    s.Session.Notify(ChangeKind.Dock);
+                });
                 break;
         }
     }
@@ -214,6 +222,7 @@ public partial class App : Application
             s.Icons.Enable(config.General.DesktopIcons);
             s.Hosts.Rebuild();
             RegisterHotkeys();
+            _dock?.Apply();
             return;
         }
         if (kind.HasFlag(ChangeKind.Appearance) || kind.HasFlag(ChangeKind.Workspace)) s.ApplyTheme(animate: true);
@@ -233,6 +242,7 @@ public partial class App : Application
         if (kind.HasFlag(ChangeKind.Workspace) || kind.HasFlag(ChangeKind.Layout)) s.Hosts.ReloadAll();
         else if (kind.HasFlag(ChangeKind.WorkspaceList) || kind.HasFlag(ChangeKind.Hotkeys)) s.Hosts.UpdateBar();
         if (kind.HasFlag(ChangeKind.Hotkeys)) RegisterHotkeys();
+        if (kind.HasFlag(ChangeKind.Dock) || kind.HasFlag(ChangeKind.Appearance) || kind.HasFlag(ChangeKind.Workspace)) _dock?.Apply(); // the bar takes the theme's tint when built
     }
 
     private static FileIndex NewFileIndex(AppServices s) => new(s.DataFolder, () => s.Governor.Paused,
@@ -307,6 +317,7 @@ public partial class App : Application
             case HotkeyActions.Previous: hosts.Previous(); break;
             case HotkeyActions.Settings: hosts.OpenSettings(); break;
             case HotkeyActions.Search: OpenSearch(); break;
+            case HotkeyActions.Dock: _dock?.FocusKeyboard(); break;
             default:
                 if (action.StartsWith("workspace", StringComparison.Ordinal) && int.TryParse(action["workspace".Length..], out var n))
                     hosts.SwitchToNumber(n);
@@ -346,6 +357,7 @@ public partial class App : Application
         _s?.Hosts.CloseSettings();
         _s?.Icons.Enable(false); // Windows' own desktop icons come back
         _s?.Hosts.CloseAll();
+        _dock?.Dispose(); // gives the taskbar back
         _s?.StopSocialStream();
         _s?.Files?.Dispose();
         Shutdown();
@@ -355,6 +367,7 @@ public partial class App : Application
     {
         _s?.Session.Flush();
         _tray?.Dispose();
+        _dock?.RestoreTaskbar();
         base.OnExit(e);
     }
 

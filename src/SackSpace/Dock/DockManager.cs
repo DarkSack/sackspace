@@ -1,0 +1,411 @@
+using Loc = SackSpace.Core.Loc;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SackSpace.Core.Dock;
+using SackSpace.Core.Model;
+using SackSpace.Interop;
+using SackSpace.Services;
+using SackSpace.Shell;
+
+namespace SackSpace.Docking;
+
+/// <summary>
+/// One DockWindow per chosen monitor, the window list they share, the taskbar's auto-hide,
+/// the window previews and the Dock's own notices. Event-driven: no timer runs while nothing happens.
+/// </summary>
+internal sealed class DockManager : IDisposable
+{
+    private readonly AppServices _s;
+    private readonly List<DockWindow> _docks = [];
+    private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _rebuild = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly DispatcherTimer _previewDelay = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer _previewHide = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    private WindowTracker? _tracker;
+    private IReadOnlyList<string> _games = [];
+    private PreviewWindow? _preview;
+    private Action? _pendingPreview;
+    private Popup? _toast;
+    private string _built = "", _shape = "";
+
+    private DockSettings Settings => _s.Session.Config.Dock;
+    private string TaskbarFile => Path.Combine(_s.DataFolder, "dock-taskbar.json");
+
+    public DockManager(AppServices services)
+    {
+        _s = services;
+        _rebuild.Tick += (_, _) => { _rebuild.Stop(); Refresh(); };
+        _previewDelay.Tick += (_, _) => { _previewDelay.Stop(); _pendingPreview?.Invoke(); };
+        _previewHide.Tick += (_, _) => { _previewHide.Stop(); if (!PreviewHovered) HidePreview(); };
+        _toastTimer.Tick += (_, _) => CloseToast();
+        _s.Governor.FullscreenChanged += f => { foreach (var d in _docks) d.SetFullscreen(f); };
+        _s.Governor.WindowsMayHaveChanged += IntelliHide;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Restart(_rebuild);
+        // A crash or a kill left the taskbar hidden: give it back before anything else.
+        if (!Settings.Enabled || !Settings.HideTaskbar) RestoreTaskbar();
+        _ = LoadGames();
+    }
+
+    private async Task LoadGames()
+    {
+        try { _games = await Task.Run(() => GameLibraries.InstalledGames(new HashSet<string>()).Select(g => g.Folder).ToList()); }
+        catch (Exception ex) { Log.Warn("Dock: no se pudieron leer las carpetas de juegos", ex); }
+    }
+
+    /// <summary>After the config changed: builds, rebuilds or removes the Docks.</summary>
+    public void Apply()
+    {
+        var d = Settings;
+        if (!d.Enabled)
+        {
+            CloseAll();
+            _tracker?.Dispose();
+            _tracker = null;
+            RestoreTaskbar();
+            return;
+        }
+        if (d.HideTaskbar) HideTaskbar(); else RestoreTaskbar();
+        if (_tracker is null)
+        {
+            _tracker = new WindowTracker();
+            _tracker.Changed += () => Restart(_rebuild);
+        }
+        _tracker.OnlyThisDesktop = d.RunningOnThisDesktop;
+        Refresh(force: true);
+    }
+
+    private static void Restart(DispatcherTimer t) { t.Stop(); t.Start(); }
+
+    /// <summary>Puts a Dock on each chosen monitor (new ones when the layout changed) and fills them.</summary>
+    private void Refresh(bool force = false)
+    {
+        if (!Settings.Enabled || _tracker is null) return;
+        var monitors = Interop.Monitors.All().Where(m => Settings.ShowsOn(m.Key, m.IsPrimary)).ToList();
+        if (monitors.Count == 0 && Interop.Monitors.All().FirstOrDefault(m => m.IsPrimary) is { } primary) monitors.Add(primary);
+        // Settings that change the window itself (edge, app bar, size) need new windows.
+        var layout = string.Join(",", monitors.Select(m => $"{m.Key}:{m.WorkArea.Left},{m.WorkArea.Top},{m.WorkArea.Right},{m.WorkArea.Bottom}:{m.Dpi}"))
+            + $"|{Settings.Edge}|{Settings.ReserveSpace}|{Settings.AutoHide}";
+        var rebuilt = false;
+        if (layout != _built || force && _docks.Count != monitors.Count)
+        {
+            rebuilt = true;
+            CloseAll();
+            foreach (var m in monitors) _docks.Add(new DockWindow(this, _s, m));
+            _built = layout;
+        }
+        var windows = _tracker.Windows.ToList();
+        // Title changes (a browser tab, a player) do not change any icon: only the attention dots may.
+        var shape = string.Join(",", windows.Select(w => $"{w.Handle}:{w.Path}:{w.Aumid}"));
+        if (!force && !rebuilt && shape == _shape)
+        {
+            foreach (var dock in _docks) dock.UpdateFlash();
+            return;
+        }
+        _shape = shape;
+        foreach (var dock in _docks)
+        {
+            dock.Build(windows, _games);
+            if (!dock.IsVisible && !dock.Concealed && !_s.Governor.Fullscreen) dock.Show();
+            if (Settings.AutoHide && force) dock.Conceal();
+        }
+    }
+
+    private void CloseAll()
+    {
+        HidePreview();
+        CloseToast();
+        foreach (var d in _docks) d.Close();
+        _docks.Clear();
+        _built = "";
+    }
+
+    /// <summary>A config change made from the Dock itself (pin, remove, reorder).</summary>
+    public void Changed() => _s.Session.Notify(ChangeKind.Dock);
+
+    public HostView? HostFor(MonitorInfo m) => _s.Hosts.Views.FirstOrDefault(v => v.Monitor.Key == m.Key) ?? _s.Hosts.PrimaryView;
+
+    public IReadOnlySet<IntPtr> Flashing => _tracker?.Flashing ?? new HashSet<IntPtr>();
+
+    /// <summary>The window is mostly on this monitor.</summary>
+    public bool OnMonitor(OpenWindow w, MonitorInfo m)
+    {
+        var mon = DockNative.MonitorFromWindow((IntPtr)w.Handle, DockNative.MONITOR_DEFAULTTONEAREST);
+        var info = new Native.MONITORINFOEX { cbSize = Marshal.SizeOf<Native.MONITORINFOEX>() };
+        return Native.GetMonitorInfo(mon, ref info) && info.szDevice == m.DeviceName;
+    }
+
+    /// <summary>The app's own name (FileDescription), never the window title (dock.md, «Identidad de una app»).</summary>
+    public string NameOf(string? path, string? aumid)
+    {
+        var key = aumid ?? path ?? "";
+        if (_names.TryGetValue(key, out var known)) return known;
+        string? name = null;
+        try
+        {
+            // Packaged apps (Terminal, Store apps) are named by the shell; their exe's description is often internal.
+            if (aumid is not null) name = ShellNames.AppName(aumid);
+            if (string.IsNullOrWhiteSpace(name))
+                name = path is not null && !path.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path)
+                    ? FileVersionInfo.GetVersionInfo(path) is { FileDescription: { Length: > 0 } d } ? d.Trim() : Path.GetFileNameWithoutExtension(path)
+                    : null;
+        }
+        catch (Exception ex) { Log.Warn($"Dock: sin nombre para {key}", ex); }
+        return _names[key] = string.IsNullOrWhiteSpace(name) ? Loc.T("Aplicación") : name;
+    }
+
+    // ── Keyboard ──────────────────────────────────────────────
+
+    /// <summary>Ctrl+Alt+Shift+D: the Dock on the monitor with the pointer takes the keyboard.</summary>
+    public void FocusKeyboard()
+    {
+        if (!Settings.Enabled || _docks.Count == 0) return;
+        var p = System.Windows.Forms.Cursor.Position;
+        var dock = _docks.FirstOrDefault(d => p.X >= d.Monitor.Bounds.Left && p.X < d.Monitor.Bounds.Right && p.Y >= d.Monitor.Bounds.Top && p.Y < d.Monitor.Bounds.Bottom) ?? _docks[0];
+        dock.FocusFirst();
+    }
+
+    // ── Hiding ────────────────────────────────────────────────
+
+    /// <summary>intelliHide: a Dock hides while the window in front overlaps it.</summary>
+    private void IntelliHide()
+    {
+        if (!Settings.IntelliHide || Settings.AutoHide || _docks.Count == 0) return;
+        var fg = Native.GetForegroundWindow();
+        Native.RECT r = default;
+        var has = fg != IntPtr.Zero && Native.GetWindowRect(fg, out r) && !Native.IsIconic(fg) && AppWindows.IsAppWindow(fg);
+        foreach (var d in _docks)
+        {
+            if (d.IsKeyboardFocusWithin || d.IsMouseOver) continue;
+            var b = d.Bounds;
+            var covered = has && r.Left < b.Right && r.Right > b.Left && r.Top < b.Bottom && r.Bottom > b.Top;
+            if (covered) d.Conceal(); else d.Reveal();
+        }
+    }
+
+    // ── Taskbar (hideTaskbar) ─────────────────────────────────
+
+    private void HideTaskbar()
+    {
+        if (File.Exists(TaskbarFile)) return; // already hidden by us; the saved state is the user's
+        var before = DockNative.TaskbarState();
+        try { File.WriteAllText(TaskbarFile, JsonSerializer.Serialize(new { state = before })); }
+        catch (IOException ex) { Log.Warn("Dock: no se pudo guardar el estado de la barra de tareas", ex); return; }
+        DockNative.SetTaskbarState(before | DockNative.ABS_AUTOHIDE);
+    }
+
+    /// <summary>Puts back the taskbar state saved when the Dock hid it (on exit, on turning it off, after a crash).</summary>
+    public void RestoreTaskbar()
+    {
+        if (!File.Exists(TaskbarFile)) return;
+        try
+        {
+            var state = JsonDocument.Parse(File.ReadAllText(TaskbarFile)).RootElement.GetProperty("state").GetInt32();
+            DockNative.SetTaskbarState(state);
+            File.Delete(TaskbarFile);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            Log.Warn("Dock: no se pudo restaurar la barra de tareas", ex);
+        }
+    }
+
+    // ── Previews ──────────────────────────────────────────────
+
+    public bool PreviewHovered => _preview is { IsVisible: true, IsMouseOver: true };
+
+    /// <summary>After 400 ms over an icon: its name, and live thumbnails of its windows.</summary>
+    public void ShowPreview(DockWindow dock, FrameworkElement anchor, string name, IReadOnlyList<OpenWindow> windows)
+    {
+        _previewHide.Stop();
+        _pendingPreview = () =>
+        {
+            if (!anchor.IsMouseOver) return;
+            _preview ??= new PreviewWindow(this);
+            _preview.Show(dock, anchor, name, windows, Settings.Edge);
+        };
+        if (_preview is { IsVisible: true }) { _pendingPreview(); return; }
+        Restart(_previewDelay);
+    }
+
+    public void HidePreviewSoon()
+    {
+        _previewDelay.Stop();
+        Restart(_previewHide);
+    }
+
+    public void HidePreview()
+    {
+        _previewDelay.Stop();
+        _previewHide.Stop();
+        _preview?.Clear();
+    }
+
+    // ── Notices with an action (Undo) ─────────────────────────
+
+    public void Toast(string text, string? action = null, Action? onAction = null)
+    {
+        CloseToast();
+        var dock = _docks.FirstOrDefault(d => d.IsVisible) ?? _docks.FirstOrDefault();
+        if (dock is null) return;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var label = Ui.Text(text);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.MaxWidth = 420;
+        label.TextWrapping = TextWrapping.Wrap;
+        row.Children.Add(label);
+        if (action is not null && onAction is not null)
+        {
+            var b = Ui.Pill(action, () => { CloseToast(); onAction(); }, accent: true);
+            b.Margin = new Thickness(14, 0, 0, 0);
+            row.Children.Add(b);
+        }
+        var glass = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 10, 10, 10), BorderThickness = new Thickness(1), Child = row, Margin = new Thickness(8) };
+        var tint = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
+        glass.Background = new SolidColorBrush(Color.FromArgb(250, tint.R, tint.G, tint.B));
+        glass.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
+        System.Windows.Documents.TextElement.SetForeground(glass, (Brush)Application.Current.Resources["TextBrush"]);
+        _toast = new Popup
+        {
+            PlacementTarget = dock,
+            Placement = Settings.Edge switch { "top" => PlacementMode.Bottom, "left" => PlacementMode.Right, "right" => PlacementMode.Left, _ => PlacementMode.Top },
+            AllowsTransparency = true,
+            StaysOpen = true,
+            Child = glass,
+        };
+        _toast.IsOpen = true;
+        Restart(_toastTimer);
+    }
+
+    private void CloseToast()
+    {
+        _toastTimer.Stop();
+        if (_toast is null) return;
+        _toast.IsOpen = false;
+        _toast = null;
+    }
+
+    public void Dispose()
+    {
+        CloseAll();
+        _preview?.Close();
+        _tracker?.Dispose();
+        RestoreTaskbar();
+    }
+}
+
+/// <summary>The name over an icon and live DWM thumbnails of its windows; a click brings that window.</summary>
+internal sealed class PreviewWindow : Window
+{
+    private const double Thumb = 200;
+    private readonly DockManager _manager;
+    private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal };
+    private readonly TextBlock _name;
+    private readonly List<(IntPtr Thumb, FrameworkElement Slot)> _thumbs = [];
+    private IntPtr _hwnd;
+
+    public PreviewWindow(DockManager manager)
+    {
+        _manager = manager;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = null;
+        ShowInTaskbar = false;
+        ShowActivated = false;
+        Topmost = true;
+        ResizeMode = ResizeMode.NoResize;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        _name = Ui.Text("", "Title");
+        _name.Margin = new Thickness(2, 0, 2, 0);
+        var stack = new StackPanel();
+        stack.Children.Add(_name);
+        stack.Children.Add(_row);
+        var glass = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8, 10, 8), BorderThickness = new Thickness(1), Child = stack, Margin = new Thickness(6) };
+        var tint = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
+        glass.Background = new SolidColorBrush(Color.FromArgb(250, tint.R, tint.G, tint.B));
+        glass.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
+        Content = glass;
+        SourceInitialized += (_, _) =>
+        {
+            _hwnd = new WindowInteropHelper(this).Handle;
+            var ex = (long)Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE);
+            Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (IntPtr)(ex | Native.WS_EX_TOOLWINDOW | DockNative.WS_EX_NOACTIVATE));
+        };
+        MouseLeave += (_, _) => _manager.HidePreviewSoon();
+        LayoutUpdated += (_, _) => PlaceThumbs();
+    }
+
+    public void Show(DockWindow dock, FrameworkElement anchor, string name, IReadOnlyList<OpenWindow> windows, string edge)
+    {
+        Clear();
+        _name.Text = name;
+        _row.Margin = windows.Count > 0 ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+        foreach (var w in windows.Take(6))
+        {
+            var slot = new Border { Width = Thumb, Height = Thumb * 0.62, Margin = new Thickness(4, 0, 4, 0), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = w.Title };
+            var h = (IntPtr)w.Handle;
+            slot.MouseLeftButtonUp += (_, _) => { _manager.HidePreview(); DockWindow.Bring(h); };
+            _row.Children.Add(slot);
+            _thumbs.Add((IntPtr.Zero, slot));
+        }
+        base.Show();
+        for (var i = 0; i < _thumbs.Count; i++)
+            if (DockNative.DwmRegisterThumbnail(_hwnd, (IntPtr)windows[i].Handle, out var t) == 0) _thumbs[i] = (t, _thumbs[i].Slot);
+        UpdateLayout();
+        Place(anchor, edge);
+        PlaceThumbs();
+    }
+
+    private void Place(FrameworkElement anchor, string edge)
+    {
+        var a = anchor.PointToScreen(new Point(0, 0));
+        var dpi = VisualTreeHelper.GetDpi(anchor).DpiScaleX;
+        double aw = anchor.ActualWidth * dpi, ah = anchor.ActualHeight * dpi, w = ActualWidth * VisualTreeHelper.GetDpi(this).DpiScaleX, h = ActualHeight * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var (x, y) = edge switch
+        {
+            "top" => (a.X + aw / 2 - w / 2, a.Y + ah + 4),
+            "left" => (a.X + aw + 4, a.Y + ah / 2 - h / 2),
+            "right" => (a.X - w - 4, a.Y + ah / 2 - h / 2),
+            _ => (a.X + aw / 2 - w / 2, a.Y - h - 4),
+        };
+        Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, (int)x, (int)y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+    }
+
+    private void PlaceThumbs()
+    {
+        if (_hwnd == IntPtr.Zero || !IsVisible) return;
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        foreach (var (t, slot) in _thumbs)
+        {
+            if (t == IntPtr.Zero || !slot.IsLoaded) continue;
+            var p = slot.TransformToAncestor(this).Transform(new Point(0, 0));
+            DockNative.DwmQueryThumbnailSourceSize(t, out var src);
+            double sw = Math.Max(1, src.cx), sh = Math.Max(1, src.cy);
+            var fit = Math.Min(slot.Width / sw, slot.Height / sh);
+            double w = sw * fit, h = sh * fit, x = p.X + (slot.Width - w) / 2, y = p.Y + (slot.Height - h) / 2;
+            var props = new DockNative.DWM_THUMBNAIL_PROPERTIES
+            {
+                dwFlags = DockNative.DWM_TNP_RECTDESTINATION | DockNative.DWM_TNP_VISIBLE | DockNative.DWM_TNP_OPACITY | DockNative.DWM_TNP_SOURCECLIENTAREAONLY,
+                rcDestination = new Native.RECT { Left = (int)(x * dpi), Top = (int)(y * dpi), Right = (int)((x + w) * dpi), Bottom = (int)((y + h) * dpi) },
+                opacity = 255, fVisible = true, fSourceClientAreaOnly = false,
+            };
+            DockNative.DwmUpdateThumbnailProperties(t, ref props);
+        }
+    }
+
+    public void Clear()
+    {
+        foreach (var (t, _) in _thumbs) if (t != IntPtr.Zero) DockNative.DwmUnregisterThumbnail(t);
+        _thumbs.Clear();
+        _row.Children.Clear();
+        if (IsVisible) Hide();
+    }
+}

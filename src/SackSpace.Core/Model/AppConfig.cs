@@ -12,13 +12,15 @@ public sealed class AppConfig
     /// <summary>Bumped when the shape changes in a way old files must be migrated from.</summary>
     public int SchemaVersion { get; set; } = CurrentSchema;
 
-    public const int CurrentSchema = 1;
+    /// <summary>2: the Dock section (docs/diseno/README.md, «Compatibilidad»).</summary>
+    public const int CurrentSchema = 2;
 
     public GeneralSettings General { get; set; } = new();
     public AppearanceSettings Appearance { get; set; } = new();
     public List<Workspace> Workspaces { get; set; } = new();
     public string? ActiveWorkspaceId { get; set; }
     public Dictionary<string, DisplayState> Displays { get; set; } = new();
+    public DockSettings Dock { get; set; } = new();
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<Workspace> AllWorkspaces => Workspaces.Concat(Displays.Values.SelectMany(d => d.OwnWorkspaces ?? []));
