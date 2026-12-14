@@ -7,7 +7,7 @@
 | Rastreador de ventanas y agrupación del Dock | Hecho |
 | Visibilidad en las suscripciones | Ya cubierta, sin cambios (ver abajo) |
 | Módulos en carpetas | Ya cubierto: `Services/`, `Widgets/`, `Shell/`, `Interop/` y `Theming/` existen; `Dock/` llega con el Dock |
-| Perfiles para importar y exportar | Pendiente |
+| Perfiles para importar y exportar | Hecho (ver abajo) |
 | PluginHost v1 | Pendiente |
 
 ## Índice de archivos
@@ -46,3 +46,13 @@ No hizo falta cambiar nada:
 - `Services/WindowTracker.cs` usa su propia ventana de solo mensajes. Con el prototipo (que ahora usa este mismo código) se vio que recibe los avisos de ventana creada, retitulada y cerrada.
 - Las llamadas a Win32 nuevas están en `Native`. Las de COM (AppUserModelID y escritorios virtuales) están en `Interop/AppWindows.cs`.
 - `SackSpace.Core/Dock/DockGrouping.cs` reparte las ventanas entre las apps fijadas por AppUserModelID, ruta del exe o carpeta del juego. `DockGroupingTests` lo prueba, también que `Juego2` no cuenta como `Juego`.
+
+## Perfiles
+
+- `SackSpace.Core/Profiles/ProfilePackage.cs` escribe y lee el `.sackspace` tal como lo define [perfiles.md](perfiles.md): quita los secretos y los datos de este PC, valida rutas, versión y tamaño, propone el reparto de pantallas y cambia las claves de monitor.
+- La interfaz está en Ajustes › Datos y privacidad mientras no exista el Centro de personalización. «Importar perfil…» abre una tarjeta con una fila de botones por cada pantalla del perfil para elegir a qué pantalla de este PC va, o «No mostrar». Los dibujos de las pantallas quedan para el Centro de personalización.
+- Las copias `.json` de antes de la 0.6 se siguen importando por el mismo camino, sin pantallas que repartir.
+- Al importar, la lista de plugins permitidos y el inicio con Windows se quedan como estaban en este PC: un perfil ajeno no puede encender un plugin. Si el perfil no trae tiempo de juego, se conserva el de este PC.
+- Un tema propio solo se escribe si no existe ya un archivo con ese nombre. El fondo se guarda en `wallpapers/` dentro de la carpeta de datos.
+
+Pruebas nuevas: `ProfilePackageTests`. Con una copia de la configuración real: el ZIP pesa 6 KB, no lleva rutas de Uso de IA, mediciones de Almacenamiento ni `seenGames`, y vuelven los 23 paneles con las mismas pantallas. La tarjeta de importar no se probó con clics reales.
