@@ -1,6 +1,7 @@
 using Loc = SackSpace.Core.Loc;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -40,6 +41,8 @@ public static class Ui
     public static Button IconButton(string glyph, string tooltip, Action click, double size = 32)
     {
         var b = new Button { Content = glyph, ToolTip = SackSpace.Core.Loc.T(tooltip), Style = Style("IconButton"), Width = size, Height = size };
+        // Screen readers would read the glyph's private-use character; the tooltip says what it does.
+        AutomationProperties.SetName(b, SackSpace.Core.Loc.T(tooltip));
         b.Click += (_, _) => click();
         return b;
     }
@@ -56,6 +59,8 @@ public static class Ui
             content = row;
         }
         var b = new Button { Content = content, Style = Style(accent ? "AccentPillButton" : "PillButton") };
+        // With a glyph the content is a panel, which gives the button no name for screen readers.
+        AutomationProperties.SetName(b, text);
         b.Click += (_, _) => click();
         return b;
     }

@@ -167,6 +167,7 @@ public sealed class SettingsWindow : Window
             var face = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(0, 9, 0, 9), Margin = new Thickness(0, 0, 0, 2), Child = row, Background = Brushes.Transparent };
             if (selected) face.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
             var b = new Button { Content = face, Template = GallerySheet.BareButton(), Cursor = Cursors.Hand, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            System.Windows.Automation.AutomationProperties.SetName(b, title);
             b.MouseEnter += (_, _) => face.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
             b.MouseLeave += (_, _) => { if (!selected) face.Background = Brushes.Transparent; };
             b.Click += (_, _) => ShowPage(id);
@@ -993,8 +994,11 @@ public sealed class SettingsWindow : Window
         for (var i = 0; i < p.Info.Monitors.Count; i++)
         {
             var from = p.Info.Monitors[i];
+            // So nobody hides by mistake the screen that holds the panels.
+            var panels = p.Config.AllWorkspaces.SelectMany(w => w.Panels).Count(x => x.Monitor == from.Key);
             below.Children.Add(Ui.Text(Loc.T("Pantalla {0} del perfil", i + 1) + (from.Primary ? Loc.T(" (principal)") : "")
-                + $" · {from.Width}×{from.Height}" + (from.Name.Length > 0 ? $" · {from.Name}" : ""), size: 12.5));
+                + $" · {from.Width}×{from.Height}" + (from.Name.Length > 0 ? $" · {from.Name}" : "")
+                + " · " + (panels == 1 ? Loc.T("1 panel") : Loc.T("{0} paneles", panels)), size: 12.5));
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 8) };
             var current = _pendingMap.GetValueOrDefault(from.Key);
             foreach (var to in here.Append(null))
