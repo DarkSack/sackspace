@@ -37,7 +37,7 @@ El rastreador encontró las 9 ventanas en 17,8 ms con `EnumWindows`. Atendió 3 
 |---|---|
 | ¿Un clic en una ventana `WS_EX_NOACTIVATE` deja pasar el foco con `SetForegroundWindow`? | **Sí.** Probado con clics reales: activar el Explorador, minimizarlo con el segundo clic y restaurarlo con el tercero. Justo después de la llamada `GetForegroundWindow` aún puede devolver la ventana anterior, pero 400 ms después ya es la correcta. |
 | ¿Mica funciona en una ventana WPF con `WindowChrome` y render por software? | **Sí.** `DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_MAINWINDOW` devuelve S_OK y la captura muestra Mica oscuro, igual que con GPU. El Centro de personalización puede usarlo sin cambiar el modo de render. |
-| ¿`ABM_SETSTATE` con `ABS_AUTOHIDE` sirve en Windows 11 26H2? | **Sin probar.** Cambia una opción de la barra de tareas del usuario y queda pendiente de su permiso. |
+| ¿`ABM_SETSTATE` con `ABS_AUTOHIDE` sirve en Windows 11 26H2? | **Sí** (probado con permiso del usuario en la build 28000). El estado pasa de 0 a 1 y la barra baja a 1078–1138, así que solo asoma una franja de 2 px. El área de trabajo pasa de 1020 a 1080 px de alto. Al volver a poner el estado guardado (0), la barra y el área de trabajo quedan como estaban. |
 
 ## Decisión
 
@@ -53,6 +53,5 @@ El rastreador encontró las 9 ventanas en 17,8 ms con `EnumWindows`. Atendió 3 
 - **El nombre de cada app sale de `FileVersionInfo.FileDescription`, no del título de la ventana.** En el prototipo, Windows Terminal salía como «claude» porque ese era el título de la pestaña.
 - **Trampa de WPF:** con `SizeToContent`, la ventana del Dock lanza `Loaded` **antes** que `SourceInitialized`. Todo lo que necesita el HWND (rastreador, estilos) va en `SourceInitialized`.
 - **Antes de dar el Dock por terminado** quedan tres cosas:
-  - probar la barra de tareas con permiso del usuario;
   - probar en pantallas con escala de 125 % y 150 %;
   - medir la memoria extra dentro de SackSpace.

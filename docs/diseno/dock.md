@@ -13,8 +13,7 @@ Una barra flotante con las apps fijadas, las abiertas y mini-widgets. Acompaña 
 > **Comprobado en la Fase 2** ([ADR 0001](adr-0001-dock.md)):
 > - Con `WS_EX_NOACTIVATE`, el clic del usuario sí deja pasar el foco con `SetForegroundWindow`.
 > - Mica funciona en una ventana WPF con render por software.
->
-> **Sin probar:** `ABM_SETSTATE` con `ABS_AUTOHIDE` en Windows 11 26H2. Cambia una opción del usuario y espera su permiso.
+> - `ABM_SETSTATE` con `ABS_AUTOHIDE` oculta la barra en Windows 11 (build 28000) y, al volver a poner el estado guardado, la deja como estaba.
 
 ## Contenido
 
