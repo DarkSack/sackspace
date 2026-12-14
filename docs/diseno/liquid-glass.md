@@ -11,7 +11,7 @@ La identidad visual de SackSpace sigue siendo el cristal sobre el fondo difumina
 | `clear` | Solo el tinte, muy leve, sobre el escritorio en vivo (el «Cristal transparente» de hoy) | Fondos animados (Wallpaper Engine, Lively) |
 | `solid` | Color plano sin transparencia, con borde y sombra | Accesibilidad, «Efectos de transparencia» apagado en Windows o contraste alto |
 
-El Centro de personalización (en Windows 11 22H2+) usa Mica de verdad (`DwmSetWindowAttribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)`) porque es una ventana normal y opaca. En Windows 10 usa `glass` (D4).
+El Centro de personalización (en Windows 11 22H2+) usa Mica de verdad (`DwmSetWindowAttribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)`) porque es una ventana normal y opaca. Funciona con el render por software de SackSpace, comprobado en la Fase 2 (ADR 0001). En Windows 10 usa `glass` (D4).
 
 ## Niveles de profundidad
 

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prototipo de la Fase 2: no entra en SackSpace.slnx ni en la CI. Ver docs/diseno/adr-0001-dock.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>..\..\src\SackSpace\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\SackSpace\Interop\Native.cs" Link="Shared\Native.cs" />
+    <Compile Include="..\..\src\SackSpace\Interop\ShellIcons.cs" Link="Shared\ShellIcons.cs" />
+    <Compile Include="..\..\src\SackSpace\Shell\BakedShadow.cs" Link="Shared\BakedShadow.cs" />
+  </ItemGroup>
+</Project>

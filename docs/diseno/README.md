@@ -8,6 +8,7 @@ Especificación de lo que se construye en las fases 3 a 5 del plan de evolución
 | [widgets-v2.md](widgets-v2.md) | El contrato de widgets v2 (superficies, categoría, permisos, visibilidad) y el protocolo de los plugins aislados |
 | [liquid-glass.md](liquid-glass.md) | Materiales, tokens del tema v2, movimiento y accesibilidad |
 | [perfiles.md](perfiles.md) | Exportar e importar la configuración y cómo se reparten las pantallas |
+| [adr-0001-dock.md](adr-0001-dock.md) | Fase 2: medición del prototipo del Dock y la decisión técnica |
 
 ## Decisiones tomadas (13-dic-2026)
 
@@ -33,4 +34,11 @@ Especificación de lo que se construye en las fases 3 a 5 del plan de evolución
 
 ## Prototipo en WPF
 
-La maqueta del Dock en WPF se hace junto con la medición de la Fase 2: el mismo prototipo sirve para ver el diseño y para medir CPU, memoria y fluidez frente a los objetivos. Así no se escribe dos veces.
+El prototipo del Dock está en `prototipos/Dock`. Sirvió para ver el diseño y para medirlo en la Fase 2 ([ADR 0001](adr-0001-dock.md)). No entra en la solución ni en la CI. Para compilarlo y medirlo:
+
+```
+dotnet build prototipos/Dock -c Release -o <carpeta>
+<carpeta>/DockPrototipo.exe --bench resultados.txt
+```
+
+Las demás opciones (`--gpu`, `--dwm`, `--simple`, `--lowq`, `--mica`) están descritas en `prototipos/Dock/App.cs`.

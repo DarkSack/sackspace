@@ -4,16 +4,17 @@ Una barra flotante con las apps fijadas, las abiertas y mini-widgets. Acompaña 
 
 ## Ventana
 
-- **Una ventana por monitor con Dock.** Es pequeña: mide lo que el contenido más el margen del aumento (`iconSize × magnification`), no la pantalla entera. Con render por software cada cuadro de animación copia solo ese rectángulo. Esa es la diferencia con las ventanas del escritorio, que ocupan la pantalla.
+- **Una ventana por monitor con Dock.** Es pequeña: mide lo que el contenido más el margen del efecto de puntero, no la pantalla entera. Con render por software cada cuadro de animación copia solo ese rectángulo. Esa es la diferencia con las ventanas del escritorio, que ocupan la pantalla.
 - **Estilos:** `WS_EX_TOOLWINDOW` (fuera de Alt+Tab y de la barra), `WS_EX_NOACTIVATE` (no roba el foco al hacer clic), `WS_EX_TOPMOST`, transparencia por píxel. Sin dueño `Progman`: el Dock va encima, no al fondo.
 - **DPI:** PerMonitorV2, como el resto. Se rehace con el mismo aviso de cambio de monitores de `HostManager` (900 ms).
 - **Posición:** borde `bottom`, `left`, `right` o `top`, centrado en el área de trabajo, a 8 px del borde. Si la barra de Windows está en el mismo borde, el Dock queda encima de ella, porque usa el área de trabajo y no los límites del monitor.
 - **Reservar espacio (opcional, apagado):** se registra como AppBar con `SHAppBarMessage` (`ABM_NEW`, `ABM_QUERYPOS`, `ABM_SETPOS`). Las ventanas maximizadas ya no lo tapan. Se da de baja con `ABM_REMOVE` al salir.
 
-> **Verificar en la Fase 2:**
-> - Que con `WS_EX_NOACTIVATE` el clic del usuario da a SackSpace permiso para pasar el foco (`SetForegroundWindow`) a la app elegida. Si no lo da, se quita `NOACTIVATE` y se devuelve el foco tras la acción.
-> - Que `ABM_SETSTATE` con `ABS_AUTOHIDE` sigue funcionando con la barra de Windows 11 26H2 (ver «Barra de Windows»).
-> - Que `DWMWA_SYSTEMBACKDROP_TYPE` aplica Mica a una ventana WPF con `WindowChrome` y fondo transparente.
+> **Comprobado en la Fase 2** ([ADR 0001](adr-0001-dock.md)):
+> - Con `WS_EX_NOACTIVATE`, el clic del usuario sí deja pasar el foco con `SetForegroundWindow`.
+> - Mica funciona en una ventana WPF con render por software.
+>
+> **Sin probar:** `ABM_SETSTATE` con `ABS_AUTOHIDE` en Windows 11 26H2. Cambia una opción del usuario y espera su permiso.
 
 ## Contenido
 
@@ -75,11 +76,17 @@ Se dice en Ajustes › Dock:
 - Iconos de la bandeja de otras apps.
 - Listas de salto completas. Solo se pueden leer los recientes de algunas apps, así que queda fuera de la 0.6.
 
-## Aumento
+## Efecto del puntero (`hoverEffect`)
 
-- Escala del icono bajo el puntero: `magnification` (1,0 a 1,8; por defecto 1,45). Los vecinos bajan con un coseno en un radio de 2 iconos.
+| Valor | Qué hace | Coste medido (ADR 0001) |
+|---|---|---|
+| `grow` (por defecto) | Solo el icono bajo el puntero crece a 1,2, en 120 ms | 0,9 % de un núcleo a 21 cuadros/s |
+| `magnify` | Aumento al estilo macOS: el icono crece hasta `magnification` (1,0 a 1,8; por defecto 1,45) y los vecinos bajan con un coseno en un radio de 2 iconos y se apartan | 8 % de un núcleo a 30 cuadros/s, solo mientras el puntero se mueve. Ajustes lo dice al encenderlo |
+| `none` | Sin efecto | 0 |
+
 - Solo `RenderTransform` (escala y desplazamiento). No se recalcula el diseño ni hay efectos en vivo.
-- Mientras el puntero se mueve sobre el Dock: tope de 60 fps solo en esta ventana. Al salir vuelve el tope general de 30 fps. Con «Animaciones» apagado en SackSpace o en Windows, no hay aumento.
+- Tope de 30 cuadros/s, como el resto de SackSpace.
+- Con «Animaciones» apagado en SackSpace o en Windows, el efecto es `none`.
 
 ## Auto-ocultar
 
@@ -111,6 +118,7 @@ Estados: `Visible → Ocultando → Oculto → Apareciendo → Visible`.
   "monitors": "primary",
   "iconSize": 48,
   "spacing": 8,
+  "hoverEffect": "grow",
   "magnification": 1.45,
   "autoHide": false,
   "intelliHide": false,
@@ -139,11 +147,20 @@ Estados: `Visible → Ocultando → Oculto → Apareciendo → Visible`.
 | Situación | Objetivo |
 |---|---|
 | Dock quieto | 0 temporizadores propios; solo eventos del rastreador |
-| Aumento y animaciones | < 5 % de un núcleo a 60 fps (se mide en la Fase 2) |
-| Memoria extra por Dock | < 15 MB privados |
+| Efecto `grow` | < 5 % de un núcleo (medido: 0,9 % a 21 cuadros/s) |
+| Efecto `magnify` | Opcional; medido 8 % de un núcleo a 30 cuadros/s mientras el puntero se mueve |
+| Memoria extra por Dock | < 15 MB privados (se mide dentro de SackSpace en la Fase 3) |
 | Oculto | Ventana oculta (`Visibility.Hidden`): no se dibuja |
 
-Si la Fase 2 no llega a esos números con render por software, se prueba la GPU **solo para la ventana del Dock** (`HwndTarget.RenderMode`) y se vuelve a medir.
+La GPU queda descartada. Bajaba el coste del aumento a la mitad, pero sumaba unos 90 MB a todo el proceso, porque el modo de render de WPF es por proceso y no por ventana (ADR 0001).
+
+## Material
+
+El Dock va encima de las ventanas de las apps, así que no usa el fondo de pantalla difuminado: mentiría sobre lo que hay detrás. Lleva el tinte del tema con la opacidad del nivel 1 subida a 0,80, el borde con luz y la sombra horneada. Un fondo acrílico del DWM con esquinas propias queda por probar en la Fase 4.
+
+## Nombre de cada app
+
+Sale de la app fijada o, si no está fijada, de `FileVersionInfo.FileDescription` del exe. Nunca del título de la ventana: en el prototipo, Windows Terminal salía como «claude» porque ese era el título de la pestaña.
 
 ## Fuera de la 0.6
 
