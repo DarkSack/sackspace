@@ -895,8 +895,8 @@ public sealed class SettingsWindow : Window
                 {
                     Name = Path.GetFileNameWithoutExtension(dialog.FileName),
                     App = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "",
-                    Monitors = Monitors.All().Select(m => new ProfileMonitor(m.Key,
-                        Config.Displays.TryGetValue(m.Key, out var d) ? d.Name : "", m.IsPrimary,
+                    // No name: Displays only keep the automatic label, which repeats the size shown on import.
+                    Monitors = Monitors.All().Select(m => new ProfileMonitor(m.Key, "", m.IsPrimary,
                         m.Bounds.Left, m.Bounds.Top, m.Bounds.Width, m.Bounds.Height, m.Scale)).ToList(),
                     Plugins = [.. Config.General.Plugins],
                 },
