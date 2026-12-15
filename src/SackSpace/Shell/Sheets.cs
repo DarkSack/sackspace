@@ -226,7 +226,7 @@ public sealed class WidgetSettingsSheet : SheetBase
 
                 case WidgetSettingKind.Text:
                     Body.Children.Add(Label(s.Label));
-                    var box = new TextBox { Style = Ui.Style("FieldTextBox"), Text = value, Margin = new Thickness(0, 0, 0, 12), MaxLength = 60 };
+                    var box = new TextBox { Style = Ui.Style("FieldTextBox"), Text = value, Margin = new Thickness(0, 0, 0, 12), MaxLength = 1000, TextWrapping = TextWrapping.Wrap }; // lists of folders, feeds or dates
                     box.TextChanged += (_, _) => Set(s.Key, JsonValue.Create(box.Text));
                     Body.Children.Add(box);
                     break;

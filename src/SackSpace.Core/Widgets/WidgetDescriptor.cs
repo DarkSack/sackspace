@@ -90,6 +90,11 @@ public static class BuiltInWidgets
     public const string Connection = "connection";
     public const string Calculator = "calculator";
     public const string Reminders = "reminders";
+    public const string Processes = "processes";
+    public const string Gpu = "gpu";
+    public const string Bluetooth = "bluetooth";
+    public const string News = "news";
+    public const string Dates = "dates";
 
     public static IReadOnlyList<WidgetDescriptor> All { get; } =
     [
@@ -206,6 +211,26 @@ public static class BuiltInWidgets
         [
             new("title", Loc.T("Título"), WidgetSettingKind.Text, "Recordatorios"),
         ]) { Category = WidgetCategory.Productivity, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover },
+        // ── Fase 5, tanda 2 ──
+        new(Processes, Loc.T("Procesos"), Loc.T("Los programas que más procesador o memoria gastan ahora. Solo mira: para cerrar uno, el Administrador de tareas."), Glyphs.Processes, 340, 280, 240, 150,
+        [
+            new("sort", Loc.T("Ordenar por"), WidgetSettingKind.Choice, "Procesador", ["Procesador", "Memoria"]),
+            new("count", Loc.T("Cuántos mostrar"), WidgetSettingKind.Number, "6", Min: 3, Max: 15),
+        ]) { Category = WidgetCategory.System, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover, Permissions = WidgetPermission.Processes },
+        new(Gpu, Loc.T("Tarjeta gráfica"), Loc.T("Uso y memoria de vídeo de la gráfica, AMD, NVIDIA o Intel, con los contadores de Windows."), Glyphs.Monitor, 320, 170, 220, 120,
+        []) { Category = WidgetCategory.System, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock },
+        new(Bluetooth, Loc.T("Bluetooth"), Loc.T("Tus dispositivos Bluetooth emparejados y cuáles están conectados."), Glyphs.Bluetooth, 320, 220, 220, 120,
+        []) { Category = WidgetCategory.Network, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover },
+        new(News, Loc.T("Noticias"), Loc.T("Los últimos titulares de las fuentes RSS o Atom que elijas. Usa internet."), Glyphs.News, 380, 320, 260, 160,
+        [
+            new("feeds", Loc.T("Direcciones RSS o Atom, separadas por ;"), WidgetSettingKind.Text, ""),
+            new("count", Loc.T("Cuántos titulares"), WidgetSettingKind.Number, "8", Min: 3, Max: 30),
+        ]) { Category = WidgetCategory.Entertainment, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover, Permissions = WidgetPermission.Internet },
+        new(Dates, Loc.T("Fechas"), Loc.T("Cuántos días faltan para tus fechas: cumpleaños, aniversarios o un viaje. Se escriben como Nombre=25/12 o Nombre=03/01/1990, separadas por ;."), Glyphs.History, 300, 220, 200, 120,
+        [
+            new("dates", Loc.T("Fechas (Nombre=dd/mm o Nombre=dd/mm/aaaa; separadas por ;)"), WidgetSettingKind.Text, "Navidad=25/12; Año nuevo=01/01"),
+            new("yearly", Loc.T("Las fechas con año se repiten cada año y cuentan los años"), WidgetSettingKind.Toggle, "true"),
+        ]) { Category = WidgetCategory.Productivity, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock | WidgetSurface.Popover },
     ];
 
     public static WidgetDescriptor? Find(string id) => All.FirstOrDefault(w => w.Id == id);

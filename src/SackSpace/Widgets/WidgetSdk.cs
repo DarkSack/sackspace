@@ -151,5 +151,10 @@ public static class WidgetRegistry
         Register(new DockWidgetFactory(D(BuiltInWidgets.Connection), c => new ConnectionWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromMinutes(1), DockMinis.ConnectionLine)));
         Register(new WidgetFactory(D(BuiltInWidgets.Calculator), c => new CalculatorWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Reminders), c => new RemindersWidget(c)));
+        Register(new WidgetFactory(D(BuiltInWidgets.Processes), c => new ProcessesWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Gpu), c => new GpuWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromSeconds(2), DockMinis.GpuLine)));
+        Register(new WidgetFactory(D(BuiltInWidgets.Bluetooth), c => new BluetoothWidget(c)));
+        Register(new WidgetFactory(D(BuiltInWidgets.News), c => new NewsWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Dates), c => new DatesWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromMinutes(10), () => DockMinis.DatesLine(c))));
     }
 }

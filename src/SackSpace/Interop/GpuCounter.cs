@@ -14,17 +14,24 @@ public sealed partial class GpuCounter : IDisposable
 
     private IntPtr _query, _counter;
 
-    public GpuCounter()
+    public const string Usage3D = @"\GPU Engine(*engtype_3D)\Utilization Percentage";
+    /// <summary>Video memory in use on every adapter, in bytes (not a rate: the first reading already counts).</summary>
+    public const string DedicatedMemory = @"\GPU Adapter Memory(*)\Dedicated Usage";
+
+    public GpuCounter(string path = Usage3D)
     {
         if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) { _query = IntPtr.Zero; return; }
-        if (PdhAddEnglishCounter(_query, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out _counter) != 0) Dispose();
+        if (PdhAddEnglishCounter(_query, path, IntPtr.Zero, out _counter) != 0) Dispose();
         else PdhCollectQueryData(_query);
     }
 
     public bool Available => _query != IntPtr.Zero;
 
     /// <summary>0–1, or null when it cannot be read.</summary>
-    public double? Read()
+    public double? Read() => Sum() is { } sum ? Math.Clamp(sum / 100, 0, 1) : null;
+
+    /// <summary>The counter summed over every instance, or null when it cannot be read.</summary>
+    public double? Sum()
     {
         if (!Available || PdhCollectQueryData(_query) != 0) return null;
         uint size = 0;
@@ -40,7 +47,7 @@ public sealed partial class GpuCounter : IDisposable
                 var item = Marshal.PtrToStructure<Item>(buffer + i * itemSize);
                 if (item.Status == 0) sum += item.Value;
             }
-            return Math.Clamp(sum / 100, 0, 1);
+            return sum;
         }
         finally { Marshal.FreeHGlobal(buffer); }
     }

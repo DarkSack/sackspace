@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using SackSpace.Core.Model;
 using SackSpace.Core.Widgets;
+using SackSpace.Interop;
 using SackSpace.Services;
 using SackSpace.Shell;
 
@@ -58,6 +59,21 @@ public static class DockMinis
     {
         if (Interop.CoreAudio.Read() is not { } v) return ("—", Loc.T("Volumen"), Loc.T("No hay ninguna salida de sonido."));
         return (v.Muted ? Glyphs.Mute : $"{v.Volume * 100:0}", v.Muted ? Loc.T("Silencio") : Loc.T("Volumen"), v.Name);
+    }
+
+    private static GpuCounter? _gpu;
+
+    public static (string, string, string) GpuLine()
+    {
+        _gpu ??= new GpuCounter(); // one for every Dock cell; lives as long as the app
+        var use = _gpu.Read();
+        return (use is { } u ? $"{u * 100:0}%" : "—", "GPU", GpuWidget.Card().Name);
+    }
+
+    public static (string, string, string) DatesLine(WidgetContext c)
+    {
+        var first = DatesWidget.Marks(c).FirstOrDefault();
+        return first is null ? ("—", Loc.T("Fechas"), "") : (first.DaysLeft == 0 ? "!" : $"{first.DaysLeft}", first.Name, $"{first.Name}: {DatesWidget.Left(first)}");
     }
 
     public static (string, string, string) ConnectionLine()
