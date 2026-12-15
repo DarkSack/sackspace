@@ -1,6 +1,7 @@
 # Builds, tests and packages SackSpace on GitHub. Once the SignPath project exists
 # (repository variable SIGNPATH_ORGANIZATION_ID and secret SIGNPATH_API_TOKEN), the exe
 # is signed before it goes into the wizard, and then the wizard itself is signed.
+# Only v* tags are signed: the SignPath trial has a yearly size quota and the exe is ~190 MB.
 # A v* tag also creates a draft Release with the signed wizard.
 name: Compilar y firmar
 
@@ -18,7 +19,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && github.event_name != 'pull_request' }}
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && startsWith(github.ref, 'refs/tags/v') }}
       SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
       SIGNPATH_PROJECT: sackspace
       SIGNPATH_POLICY: test-signing # shortcut: switch v* tags to release-signing once SignPath Foundation approves
