@@ -283,7 +283,8 @@ internal sealed class DockWindow : Window
     /// <summary>The glass goes where the plate is drawn: after placing, growing along the bar or sliding away.</summary>
     private void SyncGlass()
     {
-        if (_glass is null || _hwnd == IntPtr.Zero || _plate.ActualWidth == 0 || !Native.GetWindowRect(_hwnd, out var w)) return;
+        // Right after a theme or contrast change the window has no content until its next layout, which calls this again.
+        if (_glass is null || _hwnd == IntPtr.Zero || _plate.ActualWidth == 0 || !_plate.IsDescendantOf(this) || !Native.GetWindowRect(_hwnd, out var w)) return;
         var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         var shape = _plate.TransformToAncestor(this).TransformBounds(_plate.Shape);
         shape.Scale(dpi, dpi);
@@ -585,7 +586,7 @@ internal sealed class DockWindow : Window
     private ContextMenu Menu()
     {
         var menu = new ContextMenu();
-        menu.Opened += (_, _) => { _menuOpen = true; _hideTimer.Stop(); _manager.HidePreview(); TakeFocus(); };
+        menu.Opened += (_, _) => { _menuOpen = true; _hideTimer.Stop(); _manager.HidePreview(); TakeFocus(); Dispatcher.BeginInvoke(() => menu.Focus(), DispatcherPriority.Input); };
         menu.Closed += (_, _) => { _menuOpen = false; GiveFocusBack(); if (Settings.AutoHide && !IsMouseOver) _hideTimer.Start(); };
         return menu;
     }

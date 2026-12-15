@@ -9,6 +9,19 @@ internal static class CoveringWindows
     // The desktop itself spans every monitor; it covers nothing.
     private static readonly HashSet<string> ShellClasses = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
 
+    /// <summary>The window in front covers a whole monitor, taskbar included, without being maximized.</summary>
+    public static bool FrontFillsScreen()
+    {
+        var hwnd = Native.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero || Native.IsZoomed(hwnd) || !Native.GetWindowRect(hwnd, out var r)) return false;
+        Native.GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid == Environment.ProcessId) return false;
+        var name = new StringBuilder(64);
+        Native.GetClassName(hwnd, name, name.Capacity);
+        return !ShellClasses.Contains(name.ToString())
+            && Interop.Monitors.All().Any(m => r.Left <= m.Bounds.Left && r.Top <= m.Bounds.Top && r.Right >= m.Bounds.Right && r.Bottom >= m.Bounds.Bottom);
+    }
+
     public static HashSet<string> Monitors(IReadOnlyList<MonitorInfo> monitors)
     {
         var covered = new HashSet<string>();

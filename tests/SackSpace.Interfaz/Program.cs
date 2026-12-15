@@ -130,7 +130,10 @@ internal static class Program
             Win.Click("right");
             if (!Until(() => Item("Abrir otra ventana") is not null, 3)) return false;
             Win.Keys(0x1B);
-            return Until(() => Item("Abrir otra ventana") is null && Win.FrontTitle() == "App B", 2);
+            var closed = Until(() => Item("Abrir otra ventana") is null, 2);
+            var back = Until(() => Win.FrontTitle() == "App B", 2);
+            _detail = $"se cierra: {closed}; delante: {Win.FrontTitle()}";
+            return closed && back;
         });
         Check("Desplegable del reloj", () => { Rest(); ClickCell("Reloj"); return Until(() => Popover() is not null, 3); });
         Check("El desplegable se cierra al hacer clic en otra app", () => { ClickOn(Win.Titled("App B")!); return Until(() => Popover() is null, 2); });
@@ -207,7 +210,8 @@ internal static class Program
         {
             Win.Keys(0x11, 0x5B, 0x44);
             Thread.Sleep(1500);
-            var here = Cell("App A") is { } a && OnTop(a);
+            // Windows 11 shows the new desktop's name over the bottom of the screen for a moment.
+            var here = Until(() => Cell("App A") is { } a && OnTop(a), 8);
             var gone = Until(() => Status("App A") == "", 5);
             Shoot("escritorio-virtual");
             Win.Keys(0x11, 0x5B, 0x73);
@@ -293,15 +297,16 @@ internal static class Program
             Win.ShowWindow(w.Handle, 9);
             return ok;
         });
+        var dead = DockWindow()!.Handle;
         Stop();
         Check("Y Windows recupera el espacio aunque se cierre a la fuerza", () =>
         {
             if (Until(() => Win.WorkArea() == before, 8)) return true;
-            // Seen on the older build: opening SackSpace again, without the reserved space, has to be enough there.
-            Start(_ => { });
-            var again = Until(() => Win.WorkArea() == before, 8);
-            _detail = $"no lo recupera solo; al volver a abrir SackSpace: {again}";
-            return again && Environment.OSVersion.Version.Build < 22000;
+            Win.RemoveAppBar(dead);
+            var removed = Until(() => Win.WorkArea() == before, 3);
+            if (!removed) Win.AddAndRemoveAppBar(Win.Titled("App B")!.Handle);
+            _detail = $"no lo recupera solo; quitando la barra muerta: {removed}; con una barra nueva que se va: {Until(() => Win.WorkArea() == before, 3)}";
+            return false;
         });
     }
 

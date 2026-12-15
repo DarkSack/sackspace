@@ -52,7 +52,9 @@ public sealed class ActivityGovernor
 
     private void Check()
     {
-        var fullscreen = Native.SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
+        var fullscreen = Native.SHQueryUserNotificationState(out var state) == 0 && (state is 2 or 3 or 4
+            // "Quiet time", the first hour of a new Windows account, is reported instead of full screen.
+            || state == 6 && CoveringWindows.FrontFillsScreen());
         if (fullscreen != _fullscreen) { _fullscreen = fullscreen; FullscreenChanged?.Invoke(fullscreen); }
         Update();
         WindowsMayHaveChanged?.Invoke();
