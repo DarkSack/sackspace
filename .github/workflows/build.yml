@@ -96,5 +96,5 @@ jobs:
         run: |
           $setup = Get-ChildItem dist -Filter 'SackSpace-Setup-*.exe' | Select-Object -First 1
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
-          $beta = if ($env:GITHUB_REF_NAME.Contains('-')) { @('--prerelease') } else { @() }
-          gh release create $env:GITHUB_REF_NAME $setup.FullName --draft @beta --title "SackSpace $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "SHA-256 del instalador: ``$hash``"
+          $beta = $env:GITHUB_REF_NAME.Contains('-').ToString().ToLower()
+          gh release create $env:GITHUB_REF_NAME $setup.FullName --draft "--prerelease=$beta" --title "SackSpace $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "SHA-256 del instalador: ``$hash``"
