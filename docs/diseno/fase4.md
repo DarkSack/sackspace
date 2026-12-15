@@ -45,7 +45,7 @@ El Dock suma unos 4 MB privados; el presupuesto era de 15 MB. En reposo no corre
 
 ### Pendiente del Dock
 
-- Windows Terminal sale como «Windows Terminal Host» y Steam como «Steam Client WebHelper»: su ventana no da AUMID y el nombre sale del exe.
+- ~~Windows Terminal sale como «Windows Terminal Host» y Steam como «Steam Client WebHelper»~~ Arreglado: si la ventana no da AUMID se pide al proceso (`GetApplicationUserModelId`, apps empaquetadas como Terminal), y un proceso «…helper» dentro de la carpeta de su padre cuenta como el padre (`HelperProcess`, Steam, Electron, CEF). Comprobado con los procesos reales de este PC.
 - Cambiar de escritorio virtual no manda mensaje del shell: la lista se rehace cuando pasa al frente una ventana que no estaba (atajo anotado en `WindowTracker`).
 
 ## Centro de personalización
@@ -75,8 +75,8 @@ Lo que pedía `liquid-glass.md`, salvo lo marcado abajo:
 
 ### Pendiente del tema v2
 
-- Contraste automático (subir la opacidad si el texto queda por debajo de 4,5:1 sobre el fondo): necesita medir el fondo bajo cada panel.
-- Niveles de profundidad 2 y 3 (menús y diálogos) siguen con su opacidad fija.
+- ~~Contraste automático~~ Hecho: en cristal esmerilado, cada panel mira el fondo difuminado bajo él (rejilla de 6×6, `HostView.ReadableOpacity`) y sube la opacidad de su tinte lo justo para que el texto secundario llegue a 4,5:1 (`Core/Themes/Contrast.cs`, máximo 0,95). Sobre un fondo oscuro no cambia nada. Probado con `--snapshot` y un fondo mitad negro y mitad claro. No se aplica al cristal transparente (enseña el escritorio en vivo, que no se puede medir) ni al sólido.
+- Niveles 2 y 3 (menús y hojas): se quedan con la opacidad mínima de 0,94 (decisión del 14-12). Flotan sobre ventanas sin difuminar, y con «tema + 0,12» un tema de 0,45 daría 0,57, que no se lee sobre una ventana clara.
 - No probado en máquina con contraste alto real ni con transparencia apagada; solo la lógica, con pruebas.
 
 ## Galería y PluginHost

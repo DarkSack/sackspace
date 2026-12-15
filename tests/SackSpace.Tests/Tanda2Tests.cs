@@ -53,4 +53,14 @@ public class Tanda2Tests
         Assert.Equal(20, birthdays.DaysLeft);
         Assert.Equal(0, DateMarks.Parse("Hoy=14/12", today).Single().DaysLeft);
     }
+
+    [Fact]
+    public void Helpers_inside_the_parent_folder_belong_to_the_parent()
+    {
+        const string steam = @"C:\Program Files (x86)\Steam\steam.exe";
+        Assert.True(SackSpace.Core.Dock.HelperProcess.BelongsToParent(@"C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe", "Steam Client WebHelper", steam));
+        Assert.False(SackSpace.Core.Dock.HelperProcess.BelongsToParent(@"C:\Program Files\Other\helper.exe", "Helper", steam));
+        Assert.False(SackSpace.Core.Dock.HelperProcess.BelongsToParent(@"C:\Program Files (x86)\Steam\game.exe", "Juego", steam));
+        Assert.False(SackSpace.Core.Dock.HelperProcess.BelongsToParent(@"C:\x\helper.exe", "Helper", @"C:\explorer.exe"));
+    }
 }

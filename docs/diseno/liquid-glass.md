@@ -24,6 +24,8 @@ El Centro de personalización (en Windows 11 22H2+) usa Mica de verdad (`DwmSetW
 
 La sombra se sigue horneando en un mapa de bits (`BakedShadow`), nunca `DropShadowEffect`.
 
+Al construirlo (Fase 4) los niveles 2 y 3 se quedaron con un mínimo de 0,94 en vez de «tema + 0,12/0,18»: flotan sobre ventanas sin difuminar. Los paneles (nivel 0) suben su opacidad solos si el texto no llega a 4,5:1 sobre el fondo (fase4.md).
+
 ## Tema v2 (JSON)
 
 Los campos de hoy (docs/TEMAS.md) no cambian. Se añaden estos, todos opcionales:

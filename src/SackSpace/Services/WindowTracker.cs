@@ -86,10 +86,22 @@ public sealed class WindowTracker : IDisposable
         if (pid == _ownPid) return false;
         var title = AppWindows.Title(h);
         if (_windows.TryGetValue(h, out var old) && old.Title == title) return false;
-        _windows[h] = old is null
-            ? new OpenWindow(h.ToInt64(), Native.ProcessPath(pid), AppWindows.AppUserModelId(h), title)
-            : old with { Title = title };
+        _windows[h] = old is null ? Identify(h, pid, title) : old with { Title = title };
         return true;
+    }
+
+    /// <summary>Which app a window is: the window's AUMID, else its packaged process's, else the exe (or the parent's, for helpers).</summary>
+    private static OpenWindow Identify(IntPtr h, uint pid, string title)
+    {
+        var path = Native.ProcessPath(pid);
+        var aumid = AppWindows.AppUserModelId(h) ?? Native.ProcessAumid(pid);
+        if (aumid is null && path is not null && System.IO.File.Exists(path))
+        {
+            var parent = Native.ParentPid(pid);
+            var parentPath = parent == 0 ? null : Native.ProcessPath(parent);
+            if (HelperProcess.BelongsToParent(path, System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileDescription, parentPath)) path = parentPath;
+        }
+        return new OpenWindow(h.ToInt64(), path, aumid, title);
     }
 
     public void Dispose()

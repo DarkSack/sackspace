@@ -68,3 +68,22 @@ public static class DockGrouping
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
     }
 }
+
+public static class HelperProcess
+{
+    /// <summary>
+    /// True when a window's process is a helper of its parent app (Steam's «Steam Client WebHelper»,
+    /// Electron or CEF helpers): its name says helper and it lives inside the parent's folder.
+    /// Then the Dock names and groups the window as the parent.
+    /// </summary>
+    public static bool BelongsToParent(string childPath, string? childDescription, string? parentPath)
+    {
+        if (string.IsNullOrEmpty(parentPath)) return false;
+        var name = Path.GetFileNameWithoutExtension(childPath);
+        var helper = name.EndsWith("helper", StringComparison.OrdinalIgnoreCase)
+            || (childDescription?.TrimEnd().EndsWith("Helper", StringComparison.OrdinalIgnoreCase) ?? false);
+        var parentFolder = Path.GetDirectoryName(parentPath);
+        return helper && parentFolder is { Length: > 3 }
+            && childPath.StartsWith(parentFolder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+}

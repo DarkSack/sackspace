@@ -1,3 +1,5 @@
+using SackSpace.Core.Themes;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -251,6 +253,7 @@ public partial class HostView : UserControl
     public void UpdateWallpaper()
     {
         _wallpaper = Services.Wallpaper.Get(Monitor);
+        _pixels = null;
         BackdropBrush.ImageSource = _wallpaper.Blurred;
         BackdropBrush.Viewbox = GlassViewbox(new Rect(0, 0, AreaSize.Width, AreaSize.Height));
         _glass++;
@@ -273,6 +276,38 @@ public partial class HostView : UserControl
             (Monitor.WorkArea.Top - b.Top + r.Y * s) * k,
             Math.Max(1, r.Width * s * k),
             Math.Max(1, r.Height * s * k));
+    }
+
+    private byte[]? _pixels;
+    private int _pixelWidth, _pixelHeight;
+
+    /// <summary>
+    /// The opacity a tint needs at this rectangle so the text reaches 4.5:1 over the blurred wallpaper
+    /// behind it: the worst of a 6×6 grid of samples. The opacity given if there is no wallpaper to read.
+    /// </summary>
+    public double ReadableOpacity(Rect r, Argb tint, Argb text, double opacity)
+    {
+        var vb = GlassViewbox(r);
+        if (_wallpaper is null || vb.IsEmpty) return opacity;
+        if (_pixels is null)
+        {
+            var bgra = new FormatConvertedBitmap(_wallpaper.Blurred, PixelFormats.Bgra32, null, 0);
+            _pixelWidth = bgra.PixelWidth;
+            _pixelHeight = bgra.PixelHeight;
+            _pixels = new byte[_pixelWidth * _pixelHeight * 4];
+            bgra.CopyPixels(_pixels, _pixelWidth * 4, 0);
+        }
+        var needed = opacity;
+        for (var i = 0; i < 6; i++)
+        for (var j = 0; j < 6; j++)
+        {
+            var x = Math.Clamp((int)(vb.X + vb.Width * (i + 0.5) / 6), 0, _pixelWidth - 1);
+            var y = Math.Clamp((int)(vb.Y + vb.Height * (j + 0.5) / 6), 0, _pixelHeight - 1);
+            var k = (y * _pixelWidth + x) * 4;
+            var backdrop = new Argb(255, _pixels[k + 2], _pixels[k + 1], _pixels[k]);
+            needed = Math.Max(needed, Contrast.OpacityFor(backdrop, tint, text, opacity));
+        }
+        return needed;
     }
 
     // ── Panels ───────────────────────────────────────────────

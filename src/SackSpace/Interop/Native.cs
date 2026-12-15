@@ -154,6 +154,56 @@ public static partial class Native
         finally { CloseHandle(h); }
     }
 
+    /// <summary>The AppUserModelID of a packaged process (Windows Terminal, Store apps), even when its window has none.</summary>
+    public static string? ProcessAumid(uint pid)
+    {
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            var size = 256u;
+            var buffer = new System.Text.StringBuilder((int)size);
+            return GetApplicationUserModelId(h, ref size, buffer) == 0 ? buffer.ToString() : null; // APPMODEL_ERROR_NO_APPLICATION for unpackaged ones
+        }
+        finally { CloseHandle(h); }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetApplicationUserModelId(IntPtr process, ref uint length, System.Text.StringBuilder id);
+
+    /// <summary>The process that started this one, or 0.</summary>
+    public static uint ParentPid(uint pid)
+    {
+        var snap = CreateToolhelp32Snapshot(0x2 /* TH32CS_SNAPPROCESS */, 0);
+        if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return 0;
+        try
+        {
+            var e = new PROCESSENTRY32 { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32>() };
+            for (var ok = Process32First(snap, ref e); ok; ok = Process32Next(snap, ref e))
+                if (e.th32ProcessID == pid) return e.th32ParentProcessID;
+            return 0;
+        }
+        finally { CloseHandle(snap); }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct PROCESSENTRY32
+    {
+        public uint dwSize, cntUsage, th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID, cntThreads, th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")]
+    private static extern bool Process32First(IntPtr snap, ref PROCESSENTRY32 entry);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")]
+    private static extern bool Process32Next(IntPtr snap, ref PROCESSENTRY32 entry);
+
     // ── Window events (another app came to the front, a window was minimized or restored) ──
     public const uint EVENT_SYSTEM_FOREGROUND = 0x3, EVENT_SYSTEM_MINIMIZEEND = 0x17, WINEVENT_OUTOFCONTEXT = 0;
 

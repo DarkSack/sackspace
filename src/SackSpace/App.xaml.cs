@@ -258,6 +258,7 @@ public partial class App : Application
         }
         if (kind.HasFlag(ChangeKind.Appearance) || kind.HasFlag(ChangeKind.Workspace)) s.ApplyTheme(animate: true);
         if (kind.HasFlag(ChangeKind.Appearance)) s.Hosts.OnWallpaperChanged(); // clear or frosted glass
+        else if (kind.HasFlag(ChangeKind.Workspace)) s.Hosts.RefreshTints(); // the readable opacity for this workspace's tint
         if (kind.HasFlag(ChangeKind.General))
         {
             var g = config.General;

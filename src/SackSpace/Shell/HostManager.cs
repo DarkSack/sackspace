@@ -131,6 +131,12 @@ public sealed class HostManager
         foreach (var v in Views) v.UpdateWallpaper();
     }
 
+    public void RefreshTints()
+    {
+        foreach (var v in Views)
+        foreach (var p in v.Panels) p.ApplyTint();
+    }
+
     public void ReloadIcons()
     {
         foreach (var v in Views) v.ReloadIcons();

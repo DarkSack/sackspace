@@ -60,3 +60,23 @@ public class ThemeV2Tests
         Assert.Equal(0.6, ResolvedTheme.Resolve(night, new AppearanceSettings(), null, null).GlassOpacity);
     }
 }
+
+public class ContrastTests
+{
+    private static readonly SackSpace.Core.Themes.Argb White = new(255, 255, 255, 255), Black = new(255, 0, 0, 0), Dark = new(255, 16, 19, 26);
+
+    [Fact]
+    public void Ratio_matches_wcag() => Assert.Equal(21, SackSpace.Core.Themes.Contrast.Ratio(White, Black), 1);
+
+    [Fact]
+    public void Opacity_rises_only_over_bright_backdrops()
+    {
+        // Dark glass at 0.45 with white text: already fine over a dark wallpaper, raised over a white one.
+        Assert.Equal(0.45, SackSpace.Core.Themes.Contrast.OpacityFor(Dark, Dark, White, 0.45));
+        var raised = SackSpace.Core.Themes.Contrast.OpacityFor(White, Dark, White, 0.45);
+        Assert.InRange(raised, 0.46, 0.95);
+        Assert.True(SackSpace.Core.Themes.Contrast.Ratio(SackSpace.Core.Themes.Contrast.Over(White, Dark, raised), White) >= 4.5);
+        // A tint as light as the text can never get there: capped, never above the cap.
+        Assert.Equal(0.95, SackSpace.Core.Themes.Contrast.OpacityFor(White, White, White, 0.45));
+    }
+}

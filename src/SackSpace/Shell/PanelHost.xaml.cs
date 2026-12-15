@@ -122,18 +122,27 @@ public partial class PanelHost : UserControl
         ApplyTint();
     }
 
-    /// <summary>The panel's own colour and opacity, or the theme's.</summary>
+    /// <summary>The panel's own colour and opacity, or the theme's, raised where the wallpaper behind would make the text hard to read.</summary>
     public void ApplyTint()
     {
+        var theme = _host.Services.Theme.Current;
+        var solid = theme.Material == "solid";
         // Solid (theme or accessibility) is opaque even where the panel asks for its own opacity.
-        if (Panel.Tint is null && (Panel.Opacity is null || _host.Services.Theme.Current.Material == "solid"))
+        if (Panel.Tint is null && (Panel.Opacity is null || solid) && (solid || _host.ClearGlass))
         {
             Tint.SetResourceReference(BackgroundProperty, "GlassTintBrush");
             return;
         }
-        var theme = _host.Services.Theme.Current;
         var c = Panel.Tint is not null && Argb.TryParse(Panel.Tint, out var own) ? own : theme.GlassTint;
-        var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Math.Clamp(Panel.Opacity ?? theme.GlassOpacity, 0, 1) * 255), c.R, c.G, c.B));
+        var opacity = Math.Clamp(solid && Panel.Tint is null ? 1 : Panel.Opacity ?? theme.GlassOpacity, 0, 1);
+        // Clear glass shows the live desktop, which cannot be read: only frosted glass is checked.
+        if (!_host.ClearGlass && !solid) opacity = _host.ReadableOpacity(Bounds, c, theme.SecondaryForeground, opacity); // the dimmer text: then the main one reads too
+        if (Panel.Tint is null && Panel.Opacity is null && opacity <= theme.GlassOpacity)
+        {
+            Tint.SetResourceReference(BackgroundProperty, "GlassTintBrush");
+            return;
+        }
+        var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(opacity * 255), c.R, c.G, c.B));
         brush.Freeze();
         Tint.Background = brush;
     }
