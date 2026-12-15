@@ -146,5 +146,10 @@ public static class WidgetRegistry
         Register(new WidgetFactory(D(BuiltInWidgets.PlayTime), c => new PlayTimeWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Twitch), c => new TwitchWidget(c)));
         Register(new WidgetFactory(D(BuiltInWidgets.Clipboard), c => new ClipboardWidget(c)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Battery), c => new BatteryWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromMinutes(1), DockMinis.BatteryLine)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Volume), c => new VolumeWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromSeconds(2), DockMinis.VolumeLine)));
+        Register(new DockWidgetFactory(D(BuiltInWidgets.Connection), c => new ConnectionWidget(c), c => new DockMinis.Poll(c, TimeSpan.FromMinutes(1), DockMinis.ConnectionLine)));
+        Register(new WidgetFactory(D(BuiltInWidgets.Calculator), c => new CalculatorWidget(c)));
+        Register(new WidgetFactory(D(BuiltInWidgets.Reminders), c => new RemindersWidget(c)));
     }
 }

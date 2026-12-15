@@ -55,6 +55,17 @@ public static class Glyphs
     public const string Broadcast = "\uE93E";
     public const string Record = "\uE7C8";
     public const string Network = "\uE701";
+    public const string Battery = "\uEBAA";
+    public const string BatteryCharging = "\uEBB5";
+    public const string Volume = "\uE767";
+    public const string Mute = "\uE74F";
+    public const string Speaker = "\uE7F5";
+    public const string Calculator = "\uE8EF";
+    public const string Bell = "\uEA8F";
+    public const string Bluetooth = "\uE702";
+    public const string Processes = "\uE9F5";
+    public const string News = "\uE8A1";
+    public const string History = "\uE81C";
     public const string Weather = "\uE706";
     public const string Timer = "\uE916";
     public const string Refresh = "\uE72C";

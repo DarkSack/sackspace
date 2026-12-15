@@ -29,6 +29,45 @@ public static class DockMinis
         return (new Viewbox { Child = stack, Margin = new Thickness(4), Stretch = Stretch.Uniform }, big, small);
     }
 
+    /// <summary>Two lines read every interval while the Dock is visible: (big, small, tooltip).</summary>
+    public sealed class Poll : Grid, IDisposable
+    {
+        private readonly System.Windows.Threading.DispatcherTimer _timer;
+
+        public Poll(WidgetContext c, TimeSpan every, Func<(string Big, string Small, string Tip)> read)
+        {
+            var (box, big, small) = TwoLines();
+            Children.Add(box);
+            _timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = every };
+            void Show() { var (b, s, t) = read(); big.Text = b; small.Text = s; ToolTip = t; }
+            _timer.Tick += (_, _) => Show();
+            c.WhileVisible(() => { Show(); _timer.Start(); }, _timer.Stop);
+        }
+
+        public void Dispose() => _timer.Stop();
+    }
+
+    public static (string, string, string) BatteryLine()
+    {
+        var s = Interop.Power.Read();
+        if (!s.HasBattery) return ("—", Loc.T("Batería"), Loc.T("Este PC no tiene batería: va enchufado."));
+        return ($"{s.Percent}%", s.Charging ? Loc.T("Cargando") : Loc.T("Batería"), BatteryText.Status(s.Percent, s.Charging, s.PluggedIn, s.SecondsLeft));
+    }
+
+    public static (string, string, string) VolumeLine()
+    {
+        if (Interop.CoreAudio.Read() is not { } v) return ("—", Loc.T("Volumen"), Loc.T("No hay ninguna salida de sonido."));
+        return (v.Muted ? Glyphs.Mute : $"{v.Volume * 100:0}", v.Muted ? Loc.T("Silencio") : Loc.T("Volumen"), v.Name);
+    }
+
+    public static (string, string, string) ConnectionLine()
+    {
+        var (kind, ssid, bars) = ConnectionWidget.Link();
+        var ip = ConnectionWidget.LocalIp() ?? "—";
+        return (kind == "Wi-Fi" && bars is { } b ? $"{b}/5" : kind == "Wi-Fi" ? "Wi-Fi" : ip.Split('.').LastOrDefault() ?? "—",
+            kind == "Wi-Fi" ? "Wi-Fi" : kind, $"{ssid ?? kind} · {ip}");
+    }
+
     public sealed class Clock : Grid, IDisposable
     {
         private readonly WidgetContext _c;

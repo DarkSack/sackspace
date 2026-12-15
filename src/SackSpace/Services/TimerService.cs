@@ -1,3 +1,4 @@
+using Loc = SackSpace.Core.Loc;
 using System.Windows.Threading;
 using SackSpace.Core.Model;
 using SackSpace.Core.Widgets;
@@ -33,11 +34,17 @@ public sealed class TimerService
             .Concat(_session.Config.Dock.Items.Where(i => i.Kind == DockKind.Widget).Select(i => i.AsPanel))
             .Where(p => p.Widget == BuiltInWidgets.Timer);
 
-    /// <summary>After a timer started, paused or was reset.</summary>
+    /// <summary>Recordatorios panels in every workspace: they notify even when not shown.</summary>
+    private IEnumerable<PanelState> Reminders =>
+        _session.Config.CurrentWorkspaces.SelectMany(w => w.Panels).Where(p => p.Widget == BuiltInWidgets.Reminders);
+
+    /// <summary>After a timer started, paused or was reset, or a reminder was added or removed.</summary>
     public void Reschedule()
     {
         _timer.Stop();
-        var next = Timers.Select(p => TimerLogic.EndsAt(p.Settings)).Where(e => e is not null).Min();
+        var next = Timers.Select(p => TimerLogic.EndsAt(p.Settings))
+            .Concat(Reminders.Select(p => ReminderLogic.NextDue(p.Settings)))
+            .Where(e => e is not null).Min();
         if (next is not { } end) return;
         var wait = end - DateTime.UtcNow;
         _timer.Interval = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > MaxWait ? MaxWait : wait + TimeSpan.FromMilliseconds(50);
@@ -51,6 +58,14 @@ public sealed class TimerService
         {
             var text = TimerLogic.Finish(p.Settings);
             Notify?.Invoke(TimerLogic.Mode(p.Settings), text);
+            _session.MarkDirty();
+            Finished?.Invoke(p);
+        }
+        foreach (var p in Reminders.ToList())
+        {
+            var fired = ReminderLogic.Fire(p.Settings, now);
+            if (fired.Count == 0) continue;
+            foreach (var text in fired) Notify?.Invoke(Loc.T("Recordatorio"), text);
             _session.MarkDirty();
             Finished?.Invoke(p);
         }

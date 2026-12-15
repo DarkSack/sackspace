@@ -85,6 +85,11 @@ public static class BuiltInWidgets
     public const string PlayTime = "playtime";
     public const string Twitch = "twitch";
     public const string Clipboard = "clipboard";
+    public const string Battery = "battery";
+    public const string Volume = "volume";
+    public const string Connection = "connection";
+    public const string Calculator = "calculator";
+    public const string Reminders = "reminders";
 
     public static IReadOnlyList<WidgetDescriptor> All { get; } =
     [
@@ -182,6 +187,25 @@ public static class BuiltInWidgets
             new("claude", Loc.T("Cuentas de Claude: Nombre=carpeta de Claude Code o de Claude Desktop, separadas por ;"), WidgetSettingKind.Text, @"Escritorio=%APPDATA%\Claude; Claude Code=%USERPROFILE%\.claude"),
             new("chatgpt", Loc.T("Cuentas de ChatGPT: Nombre=carpeta de Codex, separadas por ;"), WidgetSettingKind.Text, @"Principal=%USERPROFILE%\.codex"),
         ]) { Category = WidgetCategory.Integrations, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock | WidgetSurface.Popover, Permissions = WidgetPermission.Internet | WidgetPermission.Files | WidgetPermission.Accounts },
+        // ── Fase 5, tanda 1 ──
+        new(Battery, Loc.T("Batería"), Loc.T("Carga, si está enchufada y cuánto queda. En un PC de escritorio dice que no hay batería."), Glyphs.Battery, 280, 130, 200, 100,
+        []) { Category = WidgetCategory.System, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock },
+        new(Volume, Loc.T("Volumen"), Loc.T("El volumen y el silencio de la salida de sonido, y a qué altavoz o auriculares va el sonido."), Glyphs.Volume, 340, 220, 240, 120,
+        [
+            new("outputs", Loc.T("Mostrar las salidas para cambiar de una a otra"), WidgetSettingKind.Toggle, "true"),
+        ]) { Category = WidgetCategory.Media, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock, Permissions = WidgetPermission.Audio },
+        new(Connection, Loc.T("IP y Wi-Fi"), Loc.T("Tu IP en la red local, la red Wi-Fi y su señal, o el cable. La IP pública es opcional y la pregunta a internet."), Glyphs.Globe, 320, 170, 220, 110,
+        [
+            new("publicIp", Loc.T("Mostrar la IP pública (pregunta a api.ipify.org)"), WidgetSettingKind.Toggle, "false"),
+        ]) { Category = WidgetCategory.Network, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock, Permissions = WidgetPermission.Internet },
+        new(Calculator, Loc.T("Calculadora"), Loc.T("Escribe una cuenta y pulsa Intro: + − × ÷ ^, paréntesis y %. Guarda las últimas."), Glyphs.Calculator, 300, 260, 220, 140,
+        [
+            new("keep", Loc.T("Cuántas cuentas recordar"), WidgetSettingKind.Number, "8", Min: 0, Max: 30),
+        ]) { Category = WidgetCategory.Productivity, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover },
+        new(Reminders, Loc.T("Recordatorios"), Loc.T("Avisos a una hora: «15:30», «en 20 min», «mañana 9:00» o «24/12 18:00». Avisan junto al reloj aunque el panel no se vea."), Glyphs.Bell, 340, 280, 240, 150,
+        [
+            new("title", Loc.T("Título"), WidgetSettingKind.Text, "Recordatorios"),
+        ]) { Category = WidgetCategory.Productivity, Surfaces = WidgetSurface.Panel | WidgetSurface.Popover },
     ];
 
     public static WidgetDescriptor? Find(string id) => All.FirstOrDefault(w => w.Id == id);
