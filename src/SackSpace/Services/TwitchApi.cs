@@ -124,12 +124,14 @@ public sealed class TwitchApi(string dataFolder)
                 ["client_id"] = s.ClientId,
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = s.Token.Refresh,
-            }, ct);
-            if (status != HttpStatusCode.OK || json is null)
+            }, CancellationToken.None); // once sent, the answer must be kept: Twitch may have replaced the refresh token
+            if (Twitch.SessionRejected((int)status))
             {
                 SignOut();
                 throw new UnauthorizedAccessException("Twitch cerró la sesión: vuelve a conectar.");
             }
+            if (status != HttpStatusCode.OK || json is null)
+                throw new HttpRequestException(Loc.T("Twitch no responde ahora. Se intenta de nuevo en un minuto."));
             var token = Twitch.ParseToken(json, DateTimeOffset.UtcNow);
             if (token.Refresh.Length == 0) token = token with { Refresh = s.Token.Refresh };
             Save(s.ClientId, token);

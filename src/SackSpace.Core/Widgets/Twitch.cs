@@ -54,6 +54,9 @@ public static class Twitch
     /// <summary>Twitch answers 400 with this while the user has not approved yet.</summary>
     public static bool IsPending(JsonNode? json) => json?["message"]?.GetValue<string>() is "authorization_pending" or "slow_down";
 
+    /// <summary>The refresh token is no longer good; any other failure is Twitch's or the network's and may pass.</summary>
+    public static bool SessionRejected(int status) => status is 400 or 401;
+
     /// <summary>Builds the view from /users, /channels, /streams and /channels/followers (each one's "data" or the whole answer).</summary>
     public static TwitchChannel Combine(JsonNode user, JsonNode? channel, JsonNode? stream, JsonNode? followers)
     {

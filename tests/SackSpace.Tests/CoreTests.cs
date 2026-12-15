@@ -1053,6 +1053,8 @@ public class TwitchTests
         var now = DateTimeOffset.Parse("2026-11-06T00:00:00Z");
         var code = Twitch.ParseDevice(JsonNode.Parse("""{"device_code":"d","user_code":"ABCD1234","verification_uri":"https://www.twitch.tv/activate?device-code=ABCD1234","expires_in":1800,"interval":5}""")!, now);
         Assert.Equal(("ABCD1234", TimeSpan.FromSeconds(5), now.AddMinutes(30)), (code.UserCode, code.Interval, code.ExpiresAt));
+        Assert.All([400, 401], s => Assert.True(Twitch.SessionRejected(s)));
+        Assert.All([200, 429, 500, 502, 503], s => Assert.False(Twitch.SessionRejected(s)));
         Assert.True(Twitch.IsPending(JsonNode.Parse("""{"status":400,"message":"authorization_pending"}""")));
         Assert.False(Twitch.IsPending(JsonNode.Parse("""{"status":400,"message":"invalid device code"}""")));
     }
