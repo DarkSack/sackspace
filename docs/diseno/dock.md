@@ -58,12 +58,13 @@ Servicio en `Services/WindowTracker.cs`, compartido por todos los Docks. Está h
 |---|---|---|---|
 | Clic | Abrir | Si está delante, minimizar; si no, restaurar y activar | Activar la siguiente de ese grupo; con el puntero encima, tira de vistas previas |
 | Clic central | Abrir otra | Abrir otra | Abrir otra |
-| Clic derecho | Menú: Fijar o quitar, Abrir la ubicación, Quitar del Dock | + Cerrar la ventana | + Cerrar todas |
+| Clic derecho | Menú: Fijar o quitar, Abrir la ubicación, Quitar del Dock | + Abrir otra ventana, Cerrar la ventana | + Abrir otra ventana, Cerrar todas |
 | Pasar el puntero | Nombre tras 400 ms | Nombre + vista previa (`DwmRegisterThumbnail`, la compone el DWM sin copiar píxeles) | Tira de vistas previas |
-| Arrastrar un icono | Reordenar. Soltarlo fuera lo quita, con «Deshacer» en el aviso. | | |
+| Arrastrar un icono | Reordenar: los que el puntero va pasando se apartan un hueco. Soltarlo fuera lo quita, con «Deshacer» en el aviso. | | |
 | Soltar archivos sobre un icono | Abrir esos archivos con esa app | | |
 
-- **Atención:** `HSHELL_FLASH` pone un punto pulsante de acento bajo el icono hasta que la app pasa delante.
+- **Marcas bajo el icono:** un punto si la app tiene ventanas; una barrita de acento si la ventana de delante es suya (`HSHELL_WINDOWACTIVATED`); un punto pulsante de acento con `HSHELL_FLASH`, hasta que la app pasa delante. En UI Automation, «N ventanas abiertas» como estado del elemento.
+- **Abrir:** al lanzar una app el icono da dos saltitos (nada con «menos movimiento»), para que se note el clic mientras la app tarda en salir.
 - **Mini-widgets:** clic abre su superficie `Popover` anclada sobre el elemento. Se cierra al hacer clic fuera, con Esc o al abrir otra.
 - **Teclado:** `Ctrl+Alt+Shift+D` lleva el foco al Dock (como el buscador, `Ctrl+Alt+Shift+F`, para no robar AltGr). Flechas para moverse, Intro para activar, Menú contextual con la tecla de aplicación y Esc para salir. Cada elemento tiene nombre en UI Automation.
 
@@ -80,7 +81,7 @@ Se dice en Ajustes › Dock:
 | Valor | Qué hace | Coste medido (ADR 0001) |
 |---|---|---|
 | `grow` (por defecto) | Solo el icono bajo el puntero crece a 1,2, en 120 ms | 0,9 % de un núcleo a 21 cuadros/s |
-| `magnify` | Aumento al estilo macOS: el icono crece hasta `magnification` (1,0 a 1,8; por defecto 1,45) y los vecinos bajan con un coseno en un radio de 2 iconos y se apartan | 8 % de un núcleo a 30 cuadros/s, solo mientras el puntero se mueve. Ajustes lo dice al encenderlo |
+| `magnify` | Aumento al estilo macOS: el icono crece hasta `magnification` (1,0 a 1,8; por defecto 1,45) y los vecinos bajan con un coseno en un radio de 2 iconos y se apartan; el cristal se ensancha con ellos y, al salir el puntero, todo vuelve en 160 ms | 8 % de un núcleo a 30 cuadros/s, solo mientras el puntero se mueve. Ajustes lo dice al encenderlo |
 | `none` | Sin efecto | 0 |
 
 - Solo `RenderTransform` (escala y desplazamiento). No se recalcula el diseño ni hay efectos en vivo.

@@ -468,9 +468,10 @@ public partial class App : Application
                 await Task.Delay(400);
                 SaveViews(dir, $"{n + 2}-opciones");
             }
+            if (_s.Session.Config.Dock.Enabled) await new Docking.DockManager(_s).Snapshot(dir);
             // The settings pages, drawn without opening the window (dark background: Mica only exists on screen).
             var settings = new Settings.SettingsWindow(_s);
-            foreach (var page in new[] { "general", "espacios", "apariencia" })
+            foreach (var page in new[] { "general", "espacios", "apariencia", "dock" })
             {
                 settings.ShowPage(page);
                 var root = (FrameworkElement)settings.Content;

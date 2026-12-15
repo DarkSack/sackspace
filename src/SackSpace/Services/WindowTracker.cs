@@ -24,6 +24,8 @@ public sealed class WindowTracker : IDisposable
     /// <summary>Windows asking for attention (their taskbar button would flash) until they come to the front.</summary>
     public IReadOnlySet<IntPtr> Flashing => _flashing;
     public event Action? Changed;
+    /// <summary>The window last brought to the front (any app, ours excluded only by the Dock's lists).</summary>
+    public IntPtr Active { get; private set; } = Native.GetForegroundWindow();
 
     /// <summary>Off: windows on the other virtual desktops count too. Setting it lists the windows again.</summary>
     public bool OnlyThisDesktop
@@ -55,6 +57,8 @@ public sealed class WindowTracker : IDisposable
         if (msg != _shellMessage) return IntPtr.Zero;
         var code = (int)wParam.ToInt64();
         var target = lParam;
+        var activated = code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED && target != Active;
+        if (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED) Active = target;
         // A switch of virtual desktop sends no shell message, but some window comes to the front (or none, on an
         // empty desktop): a window we did not list, or one of ours now on another desktop, means list again.
         // One IsWindowOnCurrentVirtualDesktop per listed window and activation; the undocumented
@@ -78,7 +82,7 @@ public sealed class WindowTracker : IDisposable
         // A new window is often still invisible when the message comes: look again shortly.
         if (code == HSHELL_WINDOWCREATED && !_windows.ContainsKey(target))
             _ = Task.Delay(400).ContinueWith(_ => _source.Dispatcher.BeginInvoke(() => { if (Consider(target)) Changed?.Invoke(); }));
-        if (changed) Changed?.Invoke();
+        if (changed || activated) Changed?.Invoke();
         return IntPtr.Zero;
     }
 
@@ -99,7 +103,8 @@ public sealed class WindowTracker : IDisposable
     {
         var path = Native.ProcessPath(pid);
         var aumid = AppWindows.AppUserModelId(h) ?? Native.ProcessAumid(pid);
-        if (aumid is null && path is not null && System.IO.File.Exists(path))
+        // Also with an AUMID: Steam's CEF helper sets one the shell cannot name, so the name came from the helper.
+        if (path is not null && System.IO.File.Exists(path))
         {
             var parent = Native.ParentPid(pid);
             var parentPath = parent == 0 ? null : Native.ProcessPath(parent);

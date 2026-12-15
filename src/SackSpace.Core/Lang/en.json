@@ -747,5 +747,8 @@
 "Café": "Coffee",
 "Sakura": "Sakura",
 "Arena": "Sand",
-"Menta": "Mint"
+"Menta": "Mint",
+"Abrir otra ventana": "Open another window",
+"1 ventana abierta": "1 open window",
+"{0} ventanas abiertas": "{0} open windows"
 }

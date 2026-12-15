@@ -134,6 +134,8 @@ internal sealed class DockManager : IDisposable
     public HostView? HostFor(MonitorInfo m) => _s.Hosts.Views.FirstOrDefault(v => v.Monitor.Key == m.Key) ?? _s.Hosts.PrimaryView;
 
     public IReadOnlySet<IntPtr> Flashing => _tracker?.Flashing ?? new HashSet<IntPtr>();
+    public IntPtr Active => _snapshotActive ?? _tracker?.Active ?? IntPtr.Zero;
+    private IntPtr? _snapshotActive;
 
     /// <summary>The window is mostly on this monitor.</summary>
     public bool OnMonitor(OpenWindow w, MonitorInfo m)
@@ -291,6 +293,32 @@ internal sealed class DockManager : IDisposable
         if (_toast is null) return;
         _toast.IsOpen = false;
         _toast = null;
+    }
+
+    /// <summary>--snapshot: each chosen monitor's Dock drawn off screen, with the pointer over its third icon, and with an app in front.</summary>
+    public async Task Snapshot(string dir)
+    {
+        var tracker = _tracker ??= new WindowTracker { OnlyThisDesktop = Settings.RunningOnThisDesktop };
+        var i = 0;
+        foreach (var m in Interop.Monitors.All().Where(m => Settings.ShowsOn(m.Key, m.IsPrimary)))
+        {
+            var dock = new DockWindow(this, _s, m);
+            dock.Build(tracker.Windows.ToList(), _games);
+            dock.UpdateFlash();
+            await Task.Delay(1500); // icons load in the background
+            i++;
+            dock.SaveSnapshot(Path.Combine(dir, $"dock{i}.png"), null);
+            dock.SaveSnapshot(Path.Combine(dir, $"dock{i}-encima.png"), 2);
+            // And with one of the listed windows in front, for its accent mark.
+            if (tracker.Windows.FirstOrDefault() is { } w)
+            {
+                _snapshotActive = (IntPtr)w.Handle;
+                dock.UpdateFlash();
+                dock.SaveSnapshot(Path.Combine(dir, $"dock{i}-activa.png"), null);
+                _snapshotActive = null;
+            }
+            dock.Close();
+        }
     }
 
     public void Dispose()
