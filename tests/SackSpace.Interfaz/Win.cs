@@ -86,6 +86,22 @@ internal static class Win
         return list;
     }
 
+    /// <summary>The visible, enabled controls inside a classic window (the install wizard), with their text without access keys.</summary>
+    public static List<(string Text, Box Box)> Controls(IntPtr window)
+    {
+        var list = new List<(string, Box)>();
+        EnumChildWindows(window, (h, _) =>
+        {
+            if (!IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
+            var t = new StringBuilder(256);
+            GetWindowText(h, t, 256);
+            GetWindowRect(h, out var r);
+            if (t.Length > 0) list.Add((t.ToString().Replace("&", ""), r));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
     public static Window? Titled(string title) => Windows().FirstOrDefault(w => w.Title == title);
 
     /// <summary>The window seen at that point.</summary>
@@ -176,7 +192,9 @@ internal static class Win
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc p, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc p, IntPtr l);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);

@@ -11,6 +11,7 @@ namespace SackSpace.Interfaz;
 /// <summary>
 /// SackSpace.Interfaz.exe SackSpace.exe CARPETA: opens SackSpace with its own data folder, uses the Dock
 /// with the pointer and the keyboard, and leaves resultado.md and a picture per check in CARPETA.
+/// SackSpace.Interfaz.exe --actualizar SackSpace.exe CARPETA: an installed older version, updated from its own notice.
 /// It is also the apps the Dock shows (copies of this exe started with other arguments).
 /// </summary>
 internal static class Program
@@ -30,24 +31,32 @@ internal static class Program
 
         // It moves the pointer and changes Windows settings: never on somebody's PC.
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") return 2;
+        var update = args[0] == "--actualizar";
+        if (update) args = args[1..];
         _exe = Path.GetFullPath(args[0]);
         _out = Path.GetFullPath(args[1]);
-        _data = Path.Combine(_out, "datos");
+        _data = update ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SackSpace") : Path.Combine(_out, "datos");
+        Directory.CreateDirectory(_out);
         Directory.CreateDirectory(_data);
         Win.Resolution(1920, 1080);
         Thread.Sleep(2000);
         Shoot("00-escritorio");
         try
         {
-            FirstRun();
-            Pointer();
-            AutoHide();
-            ReserveSpace();
-            Taskbar();
-            Edges();
-            Scaling();
-            MissingDisplay();
-            Accessibility();
+            if (update) Update();
+            else
+            {
+                FirstRun();
+                Pointer();
+                AutoHide();
+                ReserveSpace();
+                Taskbar();
+                Edges();
+                Scaling();
+                MissingDisplay();
+                Reminder();
+                Accessibility();
+            }
         }
         catch (Exception ex) { _failed++; Report.Add($"| **Banco interrumpido** | ❌ | {ex.GetType().Name}: {ex.Message} |"); }
         finally
@@ -63,6 +72,61 @@ internal static class Program
     }
 
     // ── Checks ────────────────────────────────────────────────
+
+    /// <summary>The whole way a person updates: the notice a minute after start, «Instalar», and the wizard to its last page.</summary>
+    private static void Update()
+    {
+        var old = FileVersionInfo.GetVersionInfo(_exe).ProductVersion!;
+        Check($"La {old.Split('+')[0]} avisa de la versión nueva y baja el asistente", () =>
+        {
+            for (var tries = 0; tries < 4; tries++) // GitHub limits how often the runners' shared address may ask
+            {
+                Stop();
+                _app = Process.Start(_exe);
+                if (!Until(() => Button("Instalar") is not null, 90)) continue;
+                Thread.Sleep(500);
+                Shoot("aviso");
+                ClickOn(Button("Instalar")!);
+                return Until(() => Wizard() is not null, 120);
+            }
+            return false;
+        });
+        if (Wizard() is null) return;
+        var config = JsonNode.Parse(File.ReadAllText(ConfigFile))!["workspaces"]!.AsArray().Count;
+        Check("El asistente llega al final", () =>
+        {
+            var steps = new List<string>();
+            string[] accept = ["I accept the agreement", "Acepto el acuerdo"], forward = ["Next", "Siguiente", "Install", "Instalar", "Finish", "Finalizar", "OK", "Aceptar"];
+            var accepted = false;
+            var done = Until(() =>
+            {
+                if (Wizard() is not { } w) return true;
+                Thread.Sleep(700);
+                var controls = Win.Controls(w.Handle);
+                var next = !accepted ? controls.FirstOrDefault(c => accept.Contains(c.Text)) : default;
+                if (next.Text is not null) accepted = true;
+                else next = controls.FirstOrDefault(c => forward.Contains(c.Text.TrimEnd(' ', '>')));
+                if (next.Text is null) return false; // copying files
+                steps.Add(next.Text);
+                Shoot($"asistente-{steps.Count:00}");
+                Win.Move(next.Box.X, next.Box.Y);
+                Win.Click();
+                return false;
+            }, 180);
+            _detail = string.Join(" › ", steps);
+            return done;
+        });
+        Check("Queda abierta la versión nueva, con la configuración", () =>
+        {
+            var open = Until(() => Process.GetProcessesByName("SackSpace").Length == 1, 20);
+            Thread.Sleep(8000);
+            _app = Process.GetProcessesByName("SackSpace").FirstOrDefault();
+            var now = FileVersionInfo.GetVersionInfo(_exe).ProductVersion!;
+            var kept = Config()["workspaces"]!.AsArray().Count == config;
+            _detail = $"de {old} a {now}; abierta: {open && _app is not null}; conserva los espacios: {kept}";
+            return open && _app is not null && now != old && kept;
+        });
+    }
 
     private static void FirstRun()
     {
@@ -386,6 +450,35 @@ internal static class Program
         });
     }
 
+    private static void Reminder()
+    {
+        Stop();
+        var c = Config();
+        c["workspaces"]![0]!["panels"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "aviso", ["widget"] = "reminders", ["x"] = 20, ["y"] = 20, ["width"] = 320, ["height"] = 220,
+            ["settings"] = new JsonObject { ["items"] = new JsonArray(new JsonObject { ["text"] = "Probar el aviso", ["at"] = DateTime.UtcNow.AddSeconds(15).ToString("o"), ["notified"] = false }) },
+        });
+        File.WriteAllText(ConfigFile, c.ToJsonString());
+        Start(_ => { });
+        Check("El recordatorio avisa en Windows", () =>
+        {
+            var marked = Until(() => Config()["workspaces"]!.AsArray().SelectMany(w => w!["panels"]!.AsArray())
+                .Any(p => (string)p!["id"]! == "aviso" && (bool)p["settings"]!["items"]![0]!["notified"]!), 40);
+            // The panel has the same text, and hangs from Explorer's desktop: only an element of another process is the notification.
+            bool Seen() => AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>()
+                .SelectMany(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Probar el aviso")).Cast<AutomationElement>())
+                .Any(e => e.Current.ProcessId != _app!.Id);
+            var popped = Until(Seen, 5);
+            // With «Do not disturb», as Windows Server comes, it goes straight to the notification center.
+            if (!popped) Win.Keys(0x5B, 0x4E);
+            var shown = popped || Until(Seen, 8);
+            if (!popped) { Shoot("centro-de-notificaciones"); Win.Keys(0x1B); }
+            _detail = $"emergente: {popped}; en Windows: {shown}; queda marcado: {marked}";
+            return shown && marked;
+        });
+    }
+
     private static void Accessibility()
     {
         Start(_ => { });
@@ -481,6 +574,15 @@ internal static class Program
             catch (ElementNotAvailableException) { } // closed meanwhile
         return found;
     }
+
+    /// <summary>A button anywhere in SackSpace, the desktop's notices included.</summary>
+    private static AutomationElement? Button(string name) => Win.Windows(_app!.Id)
+        .Select(w => AutomationElement.FromHandle(w.Handle).FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button))))
+        .FirstOrDefault(e => e is not null && !e.Current.BoundingRectangle.IsEmpty);
+
+    private static Win.Window? Wizard() => Process.GetProcesses().Where(p => p.ProcessName.StartsWith("SackSpace-Setup"))
+        .SelectMany(p => Win.Windows(p.Id)).FirstOrDefault(w => w.Box.Width > 200 && w.Box.Height > 100);
 
     private static AutomationElement? Floating(string name) => AllFloating(name).FirstOrDefault();
     private static AutomationElement? Item(string name) => AllFloating(name).FirstOrDefault(e => e.Current.ControlType == ControlType.MenuItem);

@@ -504,7 +504,7 @@ public partial class HostView : UserControl
     {
         SnackText.Text = Loc.T(text);
         _snackAction = onAction;
-        SnackAction.Content = action;
+        SnackAction.Content = action is null ? null : Loc.T(action);
         SnackAction.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
         Snackbar.Visibility = Visibility.Visible;
         Anim.SlideIn(Snackbar, 0, 24);

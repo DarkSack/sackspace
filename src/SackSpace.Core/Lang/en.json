@@ -549,6 +549,7 @@
 "Perfil importado": "Profile imported",
 "Tu configuración anterior se guardó en la carpeta de datos.": "Your previous settings were saved in the data folder.",
 "Deshacer": "Undo",
+"Instalar": "Install",
 "Reemplaza tus espacios, paneles y apariencia. Antes se guarda una copia de lo actual.": "Replaces your workspaces, panels and appearance. A copy of the current ones is saved first.",
 "Faltan estos plugins, que no se instalan solos: {0}.": "These plugins are missing and are not installed automatically: {0}.",
 "Pantalla {0} del perfil": "Profile display {0}",
