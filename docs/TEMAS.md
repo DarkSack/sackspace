@@ -1,12 +1,14 @@
 # Temas
 
+SackSpace trae 16 temas. Oscuros: Cristal oscuro, Medianoche, Aurora, Grafito, Sólido (sin cristal, para leer sobre cualquier fondo), Atardecer, Bosque, Océano, Neón, Rubí, Café y Cristal transparente (para fondos animados). Claros: Cristal claro, Sakura, Arena y Menta. Todos pasan una prueba: el texto principal llega a 7:1 y el secundario a 4,5:1 sobre su propio tinte.
+
 Un tema es un archivo `.json` en la carpeta de temas (`%LOCALAPPDATA%\SackSpace\themes`). Se abre desde Personalizar › Apariencia › «Abrir la carpeta de temas». Cópialo ahí y pulsa «Recargar».
 
 ```json
 {
   // Letras, números, "-" o "_". No puede repetir el de otro tema.
-  "id": "atardecer",
-  "name": "Atardecer",
+  "id": "mi-tema",
+  "name": "Mi tema",
   "isDark": true,
   "accent": "#FF8A5C",
   "glassTint": "#2A1620",

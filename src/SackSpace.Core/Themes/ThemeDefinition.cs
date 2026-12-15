@@ -128,6 +128,78 @@ public static class BuiltInThemes
             Foreground = "#FFFFFF", SecondaryForeground = "#D0D4DC", Scrim = "#B3000000",
             Material = "solid", Highlight = 0, Shadow = 0.3, Motion = "reducido",
         },
+        // ── Added for 0.6 ──
+        new()
+        {
+            Id = "atardecer", Name = "Atardecer", Accent = "#FF8A65",
+            GlassTint = "#2A1418", GlassOpacity = 0.5, BlurRadius = 50, CornerRadius = 24, Border = "#40FFB199",
+            Foreground = "#FFF4EE", SecondaryForeground = "#E5B9A8",
+            Material = "glass", Rim = new() { Top = "#80FFB199", Bottom = "#26FF8A65" }, Highlight = 0.22,
+        },
+        new()
+        {
+            Id = "bosque", Name = "Bosque", Accent = "#81C784",
+            GlassTint = "#0F2016", GlassOpacity = 0.55, BlurRadius = 45, CornerRadius = 20, Border = "#3381C784",
+            Foreground = "#F1F8F1", SecondaryForeground = "#A9C7AC",
+            Material = "glass", Rim = new() { Top = "#5981C784", Bottom = "#1A81C784" },
+        },
+        new()
+        {
+            Id = "oceano", Name = "Océano", Accent = "#4FC3F7",
+            GlassTint = "#0A1F33", GlassOpacity = 0.5, BlurRadius = 55, CornerRadius = 26, Border = "#334FC3F7",
+            Foreground = "#EEF8FF", SecondaryForeground = "#9FC4DC",
+            Material = "glass", Rim = new() { Top = "#664FC3F7", Bottom = "#1A4FC3F7" }, Highlight = 0.2,
+        },
+        new()
+        {
+            Id = "neon", Name = "Neón", Accent = "#FF4FD8",
+            GlassTint = "#150A24", GlassOpacity = 0.62, BlurRadius = 40, CornerRadius = 18, Border = "#66FF4FD8",
+            Foreground = "#FBF0FF", SecondaryForeground = "#C8A8E0", Scrim = "#99100018",
+            Material = "glass-night", Rim = new() { Top = "#B3FF4FD8", Bottom = "#4D7C4DFF", Width = 1.5 }, Highlight = 0.12, Shadow = 0.35,
+        },
+        new()
+        {
+            Id = "rubi", Name = "Rubí", Accent = "#FF5370",
+            GlassTint = "#24090F", GlassOpacity = 0.58, BlurRadius = 45, CornerRadius = 22, Border = "#40FF5370",
+            Foreground = "#FFF0F2", SecondaryForeground = "#DDA5AF",
+            Material = "glass", Rim = new() { Top = "#66FF8A9C", Bottom = "#1AFF5370" },
+        },
+        new()
+        {
+            Id = "cafe", Name = "Café", Accent = "#D7A86E",
+            GlassTint = "#22170F", GlassOpacity = 0.6, BlurRadius = 35, CornerRadius = 16, Border = "#33D7A86E",
+            Foreground = "#FBF3EA", SecondaryForeground = "#CDB79F",
+            Material = "glass", Rim = new() { Top = "#4DD7A86E", Bottom = "#14D7A86E" }, Highlight = 0.1,
+        },
+        new()
+        {
+            Id = "sakura", Name = "Sakura", IsDark = false, Accent = "#E0457B",
+            GlassTint = "#FFF1F5", GlassOpacity = 0.6, BlurRadius = 50, CornerRadius = 26, Border = "#80FFFFFF",
+            Foreground = "#2A1520", SecondaryForeground = "#6B4A58", Scrim = "#40FFE4EC",
+            Material = "glass", Rim = new() { Top = "#CCFFFFFF", Bottom = "#4DFFC9D9" }, Highlight = 0.25,
+        },
+        new()
+        {
+            Id = "arena", Name = "Arena", IsDark = false, Accent = "#C2703D",
+            GlassTint = "#F7F0E4", GlassOpacity = 0.62, BlurRadius = 40, CornerRadius = 20, Border = "#80FFFFFF",
+            Foreground = "#2B2118", SecondaryForeground = "#665544", Scrim = "#40FFF6E8",
+            Material = "glass", Rim = new() { Top = "#B3FFFFFF", Bottom = "#40E8D5B5" },
+        },
+        new()
+        {
+            Id = "menta", Name = "Menta", IsDark = false, Accent = "#00897B",
+            GlassTint = "#EEFAF6", GlassOpacity = 0.58, BlurRadius = 45, CornerRadius = 22, Border = "#80FFFFFF",
+            Foreground = "#10251F", SecondaryForeground = "#46635A", Scrim = "#40E6FFF7",
+            Material = "glass", Rim = new() { Top = "#CCFFFFFF", Bottom = "#4DB2E8DA" }, Highlight = 0.2,
+        },
+        new()
+        {
+            // For animated wallpapers (Wallpaper Engine, Lively): a light tint over the live desktop.
+            Id = "transparente", Name = "Cristal transparente", Accent = "#9FB4FF",
+            GlassTint = "#0C0F18", GlassOpacity = 0.32, CornerRadius = 22, Border = "#40FFFFFF",
+            Foreground = "#FFFFFF", SecondaryForeground = "#D5DBEA",
+            Material = "clear", Rim = new() { Top = "#80FFFFFF", Bottom = "#26FFFFFF" }, Shadow = 0,
+        },
     ];
 }
 

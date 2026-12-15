@@ -738,5 +738,14 @@
 "hace {0} d": "{0} d ago",
 "{0} días": "{0} days",
 "{0} · cumple {1}": "{0} · turns {1}",
-"¡Hoy!": "Today!"
+"¡Hoy!": "Today!",
+"Atardecer": "Sunset",
+"Bosque": "Forest",
+"Océano": "Ocean",
+"Neón": "Neon",
+"Rubí": "Ruby",
+"Café": "Coffee",
+"Sakura": "Sakura",
+"Arena": "Sand",
+"Menta": "Mint"
 }

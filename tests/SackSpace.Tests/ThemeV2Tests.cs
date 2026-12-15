@@ -80,3 +80,23 @@ public class ContrastTests
         Assert.Equal(0.95, SackSpace.Core.Themes.Contrast.OpacityFor(White, White, White, 0.45));
     }
 }
+
+public class BuiltInThemeTests
+{
+    [Fact]
+    public void Every_theme_is_valid_unique_and_its_text_reads_on_its_own_tint()
+    {
+        var all = SackSpace.Core.Themes.BuiltInThemes.All;
+        Assert.Equal(all.Count, all.Select(t => t.Id).Distinct().Count());
+        foreach (var t in all)
+        {
+            Assert.Empty(t.Validate());
+            Assert.True(SackSpace.Core.Themes.Argb.TryParse(t.GlassTint, out var tint));
+            Assert.True(SackSpace.Core.Themes.Argb.TryParse(t.Foreground, out var fg));
+            Assert.True(SackSpace.Core.Themes.Argb.TryParse(t.SecondaryForeground, out var fg2));
+            var solid = tint with { A = 255 };
+            Assert.True(SackSpace.Core.Themes.Contrast.Ratio(solid, fg) >= 7, $"{t.Id}: texto {SackSpace.Core.Themes.Contrast.Ratio(solid, fg):0.0}");
+            Assert.True(SackSpace.Core.Themes.Contrast.Ratio(solid, fg2) >= 4.5, $"{t.Id}: secundario {SackSpace.Core.Themes.Contrast.Ratio(solid, fg2):0.0}");
+        }
+    }
+}
