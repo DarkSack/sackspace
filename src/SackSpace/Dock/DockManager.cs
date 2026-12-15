@@ -49,6 +49,8 @@ internal sealed class DockManager : IDisposable
         _toastTimer.Tick += (_, _) => CloseToast();
         _s.Governor.FullscreenChanged += f => { foreach (var d in _docks) d.SetFullscreen(f); };
         _s.Governor.WindowsMayHaveChanged += IntelliHide;
+        // Raised panels come up over everything: the Dock goes back on top, except while editing, when it would cover panels.
+        _s.Hosts.StateChanged += () => { if (_s.Hosts.IsRaised && !_s.Hosts.IsEditing) foreach (var d in _docks) d.Place(); };
         _s.Governor.Foreground += _ => _tracker?.ForegroundChanged();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Restart(_rebuild);
         // Also sent when the work area changes (the taskbar moves, hides or comes back).

@@ -96,7 +96,19 @@ public static class BuiltInWidgets
     public const string News = "news";
     public const string Dates = "dates";
 
-    public static IReadOnlyList<WidgetDescriptor> All { get; } =
+    private static Tuple<string, IReadOnlyList<WidgetDescriptor>>? _all;
+
+    /// <summary>In the app's language: loading the config already asks for them, before the language in it is known.</summary>
+    public static IReadOnlyList<WidgetDescriptor> All
+    {
+        get
+        {
+            if (_all is not { } all || all.Item1 != Loc.Language) _all = all = Tuple.Create(Loc.Language, Describe());
+            return all.Item2;
+        }
+    }
+
+    private static IReadOnlyList<WidgetDescriptor> Describe() =>
     [
         new(Clock, Loc.T("Reloj"), Loc.T("La hora y la fecha en grande."), Glyphs.Clock, 360, 168, 200, 110,
         [

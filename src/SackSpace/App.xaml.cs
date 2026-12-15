@@ -334,7 +334,6 @@ public partial class App : Application
     {
         var hosts = _s!.Hosts;
         if (hosts.PrimaryView is not { } view) return;
-        hosts.SetRaised(true);
         view.OpenSheet(new SearchSheet(view, _s, () => hosts.SetRaised(false)));
     }
 

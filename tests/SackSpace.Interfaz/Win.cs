@@ -88,6 +88,9 @@ internal static class Win
 
     public static Window? Titled(string title) => Windows().FirstOrDefault(w => w.Title == title);
 
+    /// <summary>The window seen at that point.</summary>
+    public static IntPtr At(int x, int y) => GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2);
+
     public static string FrontTitle()
     {
         var t = new StringBuilder(256);
@@ -97,6 +100,9 @@ internal static class Win
 
     public static Box WorkArea() { SystemParametersInfo(0x30, 0, out Box b, 0); return b; }
     public static Box Screen() => new(0, 0, GetSystemMetrics(0), GetSystemMetrics(1));
+
+    /// <summary>What Windows tells apps about full screen: 2, 3 and 4 mean someone fills the screen.</summary>
+    public static int NotificationState() { SHQueryUserNotificationState(out var s); return s; }
 
     public static int TaskbarState()
     {
@@ -155,10 +161,13 @@ internal static class Win
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out Box r);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint f);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool SystemParametersInfo(uint a, int p, out Box b, uint f);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool SystemParametersInfo(uint a, int p, ref HIGHCONTRAST h, uint f);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettings(ref DEVMODE d, int flags);
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
 }

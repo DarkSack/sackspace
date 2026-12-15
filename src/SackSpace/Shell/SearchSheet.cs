@@ -183,7 +183,7 @@ public sealed class SearchSheet : SheetBase
         row.Children.Add(text);
         var button = Ui.Row(row, () =>
         {
-            Host.CloseSheet();
+            Host.CloseSheet(dismissed: false);
             _opened();
             if (folder is not null && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             {

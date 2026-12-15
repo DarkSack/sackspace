@@ -558,11 +558,35 @@ internal sealed class DockWindow : Window
             try { d.Dispose(); } catch (Exception ex) { Log.Warn("Dock: al desechar un mini-widget", ex); }
     }
 
+    private IntPtr _focusFrom;
+
+    /// <summary>A menu or popover closes when its app loses the focus, and gets the keyboard only if it has it: the Dock takes it meanwhile.</summary>
+    private void TakeFocus()
+    {
+        var front = Native.GetForegroundWindow();
+        if (!Ours(front)) _focusFrom = front;
+        Native.SetForegroundWindow(_hwnd);
+    }
+
+    /// <summary>Back to the app, unless another one was chosen or opened meanwhile.</summary>
+    private void GiveFocusBack()
+    {
+        var back = _focusFrom;
+        _focusFrom = IntPtr.Zero;
+        if (back != IntPtr.Zero && Ours(Native.GetForegroundWindow())) Native.SetForegroundWindow(back);
+    }
+
+    private static bool Ours(IntPtr hwnd)
+    {
+        Native.GetWindowThreadProcessId(hwnd, out var pid);
+        return pid == Environment.ProcessId;
+    }
+
     private ContextMenu Menu()
     {
         var menu = new ContextMenu();
-        menu.Opened += (_, _) => { _menuOpen = true; _hideTimer.Stop(); _manager.HidePreview(); };
-        menu.Closed += (_, _) => { _menuOpen = false; if (Settings.AutoHide && !IsMouseOver) _hideTimer.Start(); };
+        menu.Opened += (_, _) => { _menuOpen = true; _hideTimer.Stop(); _manager.HidePreview(); TakeFocus(); };
+        menu.Closed += (_, _) => { _menuOpen = false; GiveFocusBack(); if (Settings.AutoHide && !IsMouseOver) _hideTimer.Start(); };
         return menu;
     }
 
@@ -895,9 +919,14 @@ internal sealed class DockWindow : Window
 
     // ── Popovers for the mini-widgets ─────────────────────────
 
+    private (Button? Anchor, long At) _closedPopover;
+
     private void TogglePopover(Button anchor, DockEntry entry, IWidgetFactory factory, HostView host)
     {
-        var same = _popover is { IsOpen: true } p && p.PlacementTarget == anchor;
+        // The press on the button already closed it (it is a click outside): the click must not open it again.
+        var same = _popover is { IsOpen: true } p && p.PlacementTarget == anchor
+            || _closedPopover.Anchor == anchor && Environment.TickCount64 - _closedPopover.At < 500;
+        _closedPopover = default;
         ClosePopover();
         if (same) return;
         _manager.HidePreview();
@@ -936,11 +965,14 @@ internal sealed class DockWindow : Window
         };
         _popover.Closed += (_, _) =>
         {
+            _closedPopover = (anchor, Environment.TickCount64);
+            GiveFocusBack();
             if (view is IDisposable disposable)
                 try { disposable.Dispose(); } catch (Exception ex) { Log.Warn("Dock: al cerrar un desplegable", ex); }
             if (Settings.AutoHide && !IsMouseOver) _hideTimer.Start();
         };
         _popover.KeyDown += (_, e) => { if (e.Key == Key.Escape) ClosePopover(); };
+        TakeFocus();
         _popover.IsOpen = true;
         _hideTimer.Stop();
     }

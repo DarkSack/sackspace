@@ -18,6 +18,7 @@ internal static class Program
     private static string _exe = "", _out = "", _data = "";
     private static Process? _app;
     private static int _failed, _shot;
+    private static string? _detail;
     private static readonly List<string> Report = [];
 
     [STAThread]
@@ -121,6 +122,16 @@ internal static class Program
             ClickOn(Item("Fijar en el Dock")!);
             return Until(() => Ids().Count == 7, 3);
         });
+        Check("Esc cierra el menú y devuelve el foco", () =>
+        {
+            Rest();
+            ClickOn(Win.Titled("App B")!);
+            Over("App A");
+            Win.Click("right");
+            if (!Until(() => Item("Abrir otra ventana") is not null, 3)) return false;
+            Win.Keys(0x1B);
+            return Until(() => Item("Abrir otra ventana") is null && Win.FrontTitle() == "App B", 2);
+        });
         Check("Desplegable del reloj", () => { Rest(); ClickCell("Reloj"); return Until(() => Popover() is not null, 3); });
         Check("El desplegable se cierra al hacer clic en otra app", () => { ClickOn(Win.Titled("App B")!); return Until(() => Popover() is null, 2); });
         Check("Un segundo clic en el reloj lo cierra", () =>
@@ -170,11 +181,15 @@ internal static class Program
         Check("La lupa abre el buscador y Esc lo cierra", () =>
         {
             Rest();
+            ClickOn(Win.Titled("App B")!);
+            var before = Win.FrontTitle();
             ClickCell("Buscar");
             if (!Until(() => SearchBox() is not null, 3)) return false;
+            Thread.Sleep(500);
             Shoot("buscador");
+            if (!DockShown || !OnTop(Cell("App A")!.Value)) { _detail = "el Dock quedó tapado"; return false; }
             Win.Keys(0x1B);
-            return Until(() => SearchBox() is null, 3);
+            return Until(() => SearchBox() is null && Win.FrontTitle() == before, 3);
         });
         Check("Teclado: Ctrl+Alt+Mayús+D entra y Esc devuelve el foco", () =>
         {
@@ -191,17 +206,26 @@ internal static class Program
         Check("Otro escritorio virtual: sus apps no son las de este", () =>
         {
             Win.Keys(0x11, 0x5B, 0x44);
+            Thread.Sleep(1500);
+            var here = Cell("App A") is { } a && OnTop(a);
             var gone = Until(() => Status("App A") == "", 5);
             Shoot("escritorio-virtual");
             Win.Keys(0x11, 0x5B, 0x73);
-            return gone && Until(() => Status("App A") != "", 5);
+            var back = Until(() => Status("App A") != "", 5);
+            _detail = $"el Dock se ve: {here}; sin las apps del otro: {gone}; al volver están: {back}";
+            return here && gone && back;
         });
         Check("Pantalla completa: el Dock se quita y vuelve", () =>
         {
             using var full = Process.Start(App("AppC"), ["--ventana", "Completa", "completa"]);
+            Until(() => Win.FrontTitle() == "Completa", 5);
             var gone = Until(() => !DockShown, 10);
+            _detail = $"delante: {Win.FrontTitle()}; aviso de Windows: {Win.NotificationState()}; se quita: {gone}";
+            Shoot("completa");
             full.Kill();
-            return gone && Until(() => DockShown, 10);
+            var back = Until(() => DockShown, 10);
+            _detail += $"; vuelve: {back}";
+            return gone && back;
         });
     }
 
@@ -270,7 +294,15 @@ internal static class Program
             return ok;
         });
         Stop();
-        Check("Y Windows recupera el espacio aunque se cierre a la fuerza", () => Until(() => Win.WorkArea() == before, 8));
+        Check("Y Windows recupera el espacio aunque se cierre a la fuerza", () =>
+        {
+            if (Until(() => Win.WorkArea() == before, 8)) return true;
+            // Seen on the older build: opening SackSpace again, without the reserved space, has to be enough there.
+            Start(_ => { });
+            var again = Until(() => Win.WorkArea() == before, 8);
+            _detail = $"no lo recupera solo; al volver a abrir SackSpace: {again}";
+            return again && Environment.OSVersion.Version.Build < 22000;
+        });
     }
 
     private static void Taskbar()
@@ -368,6 +400,9 @@ internal static class Program
     private static AutomationElement? CellElement(string name) => DockWindow() is not { } w ? null
         : AutomationElement.FromHandle(w.Handle).FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)));
+    /// <summary>What is seen there is the Dock, not something over it.</summary>
+    private static bool OnTop(Win.Box cell) => AutomationElement.FromPoint(new(cell.X, cell.Y)).Current.ProcessId == _app!.Id && Win.At(cell.X, cell.Y) == DockWindow()?.Handle;
+
     private static Win.Box? Cell(string name) =>
         CellElement(name)?.Current.BoundingRectangle is { IsEmpty: false } r ? new((int)r.Left, (int)r.Top, (int)r.Right, (int)r.Bottom) : null;
     private static string Status(string name) => CellElement(name)?.Current.ItemStatus ?? "";
@@ -441,13 +476,13 @@ internal static class Program
 
     private static void Check(string name, Func<bool> check)
     {
-        string? detail = null;
+        _detail = null;
         var ok = false;
         try { ok = check(); }
-        catch (Exception ex) { detail = $"{ex.GetType().Name}: {ex.Message}"; }
+        catch (Exception ex) { _detail = $"{ex.GetType().Name}: {ex.Message}"; }
         Shoot($"{++_shot:00}-{(ok ? "ok" : "FALLA")}-{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}");
         if (!ok) _failed++;
-        Report.Add($"| {name} | {(ok ? "✅" : "❌")} | {detail} |");
+        Report.Add($"| {name} | {(ok ? "✅" : "❌")} | {_detail} |");
     }
 
     private static void Shoot(string name)

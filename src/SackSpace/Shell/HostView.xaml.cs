@@ -459,7 +459,11 @@ public partial class HostView : UserControl
     /// <summary>Shows a card over the raised desktop (it needs the keyboard, so the panels come up).</summary>
     public void OpenSheet(FrameworkElement sheet)
     {
-        if (!Manager.IsRaised) Manager.SetRaised(true);
+        if (!Manager.IsRaised)
+        {
+            _cameFrom = Native.GetForegroundWindow();
+            Manager.SetRaised(true);
+        }
         (Window.GetWindow(this) as DesktopHost)?.FocusHost();
         // The sheet's shadow, sized and placed with it.
         var card = new Grid { HorizontalAlignment = sheet.HorizontalAlignment, VerticalAlignment = sheet.VerticalAlignment };
@@ -473,12 +477,23 @@ public partial class HostView : UserControl
         Anim.SlideIn(card, 0, 40);
     }
 
-    public void CloseSheet()
+    /// <summary>The window that was in front when a sheet brought the panels up; zero when they already were.</summary>
+    private IntPtr _cameFrom;
+
+    public void CloseSheet() => CloseSheet(dismissed: true);
+
+    /// <param name="dismissed">Closed without choosing anything: everything goes back to where it was.</param>
+    public void CloseSheet(bool dismissed)
     {
         if (!SheetOpen) return;
         Anim.Set(OverlayScrim, 0);
         Overlay.Visibility = Visibility.Collapsed;
         SheetSlot.Content = null;
+        var back = _cameFrom;
+        _cameFrom = IntPtr.Zero;
+        if (!dismissed || back == IntPtr.Zero || !Manager.IsRaised || Manager.IsEditing) return;
+        Manager.SetRaised(false);
+        Native.SetForegroundWindow(back);
     }
 
     // ── Snackbar ─────────────────────────────────────────────
