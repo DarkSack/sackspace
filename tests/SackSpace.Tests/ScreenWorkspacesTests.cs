@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SackSpace.Core;
 using SackSpace.Core.Storage;
 using SackSpace.Core.Model;
 
@@ -126,6 +127,41 @@ public class ScreenWorkspacesTests
         ScreenWorkspaces.Initialize(c, "main", Connected);
         Assert.Equal(c.Workspaces[0].Id, left.ActiveWorkspaceId);
         Assert.Single(left.OwnWorkspaces);
+    }
+
+    [Fact]
+    public void Panels_of_a_missing_display_come_to_another_without_overlapping()
+    {
+        var area = new Rect(0, 0, 1536, 816);
+        var c = Original();
+        ScreenWorkspaces.Initialize(c, "main", Connected);
+        c.Workspaces[1].Panels.Add(new PanelState { Widget = "clock", Monitor = "main", Bounds = new Rect(1192, 24, 320, 200) });
+        c.Workspaces[1].Panels.Add(new PanelState { Widget = "obs", Monitor = "left", Bounds = new Rect(0, 0, 4000, 300) });
+        Assert.Equal(2, ScreenWorkspaces.PanelCount(c, "left"));
+        ScreenWorkspaces.BringPanels(c, "left", "main", area);
+        Assert.Equal(0, ScreenWorkspaces.PanelCount(c, "left"));
+        Assert.Single(c.Workspaces[0].Panels);
+        Assert.Equal(3, c.Workspaces[1].Panels.Count);
+        Assert.Equal("izquierda", c.Workspaces[1].Panels[0].Settings["text"]!.GetValue<string>());
+        Assert.False(LayoutMath.Overlaps(c.Workspaces[1].Panels.Take(2).Select(p => p.Bounds).ToList()));
+        Assert.True(c.Workspaces[1].Panels[2].Width <= area.Width);
+    }
+
+    [Fact]
+    public void With_separate_lists_they_go_to_the_same_name_or_the_active_workspace()
+    {
+        var c = Original();
+        c.General.IndependentWorkspaces = true;
+        ScreenWorkspaces.Initialize(c, "main", Connected);
+        var main = ScreenWorkspaces.ForMonitor(c, "main");
+        var left = ScreenWorkspaces.ForMonitor(c, "left");
+        left[0].Name = "Chat";
+        left[0].Panels.Add(new PanelState { Widget = "clock", Monitor = "left", Width = 200, Height = 100 });
+        ScreenWorkspaces.BringPanels(c, "left", "main", new Rect(0, 0, 1536, 816));
+        Assert.All(left, w => Assert.Empty(w.Panels));
+        Assert.Equal("Dos", ScreenWorkspaces.Active(c, "main")!.Name);
+        Assert.Equal(["clock", "notes"], main[1].Panels.Select(p => p.Widget).Order());
+        Assert.Equal("left", c.Workspaces[1].Panels[0].Monitor); // the shared layout is another one
     }
 
     [Fact]

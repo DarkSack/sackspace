@@ -51,6 +51,20 @@ public sealed partial class SettingsWindow
             screens.Children.Add(screen);
         }
         _page.Children.Add(screens);
+        if (_s.Hosts.PrimaryView is { } main)
+            foreach (var (key, display) in Config.Displays.Where(d => _s.Hosts.Monitors.All(m => m.Key != d.Key)))
+            {
+                var count = ScreenWorkspaces.PanelCount(Config, key);
+                if (count == 0) continue;
+                Card(Loc.T("{0}: paneles que no se ven ({1})", display.Name.Length > 0 ? display.Name : Loc.T("Pantalla guardada"), count),
+                    Loc.T("Esta pantalla no está conectada. Sus paneles vuelven al conectarla, o puedes pasarlos a la pantalla principal y se quedan ahí."),
+                    Ui.Pill(Loc.T("Traer a la principal"), () =>
+                    {
+                        ScreenWorkspaces.BringPanels(Config, key, main.Monitor.Key, main.LayoutBounds);
+                        Notify(ChangeKind.Layout);
+                        Refresh();
+                    }));
+            }
         var list = ScreenWorkspaces.ForMonitor(Config, _workspaceMonitor);
         for (var i = 0; i < list.Count; i++)
         {

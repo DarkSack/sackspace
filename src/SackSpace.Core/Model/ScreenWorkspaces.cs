@@ -27,6 +27,35 @@ public static class ScreenWorkspaces
         return true;
     }
 
+    /// <summary>How many panels of the current mode's lists live on this display.</summary>
+    public static int PanelCount(AppConfig config, string monitor) =>
+        ForMonitor(config, monitor).Sum(w => w.Panels.Count(p => p.Monitor == monitor));
+
+    /// <summary>
+    /// Moves a display's panels to another one, into free places. A shared list keeps each panel in its
+    /// workspace; with separate lists it goes to the workspace of the same name, else to the active one.
+    /// </summary>
+    public static void BringPanels(AppConfig config, string from, string to, Rect area)
+    {
+        var targets = ForMonitor(config, to);
+        if (from == to || Active(config, to) is not { } active) return;
+        foreach (var source in ForMonitor(config, from))
+        {
+            var target = targets.FirstOrDefault(w => w == source) ?? targets.FirstOrDefault(w => w.Name == source.Name) ?? active;
+            foreach (var panel in source.Panels.Where(p => p.Monitor == from).OrderBy(p => p.Z).ToList())
+            {
+                var there = target.Panels.Where(p => p.Monitor == to).ToList();
+                var size = LayoutMath.Clamp(panel.Bounds, area);
+                panel.Bounds = LayoutMath.FindFreeSpot(size.Width, size.Height, there.Where(p => !p.Hidden).Select(p => p.Bounds), area);
+                panel.Z = there.Select(p => p.Z).DefaultIfEmpty(0).Max() + 1;
+                panel.Monitor = to;
+                if (target == source) continue;
+                source.Panels.Remove(panel);
+                target.Panels.Add(panel);
+            }
+        }
+    }
+
     public static void Initialize(AppConfig config, string primary, IReadOnlyDictionary<string, string> connected)
     {
         // Bind legacy "primary" panels once, so unplugging that display cannot adopt another display's layout.

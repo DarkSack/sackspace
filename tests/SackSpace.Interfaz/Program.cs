@@ -46,6 +46,7 @@ internal static class Program
             Taskbar();
             Edges();
             Scaling();
+            MissingDisplay();
             Accessibility();
         }
         catch (Exception ex) { _failed++; Report.Add($"| **Banco interrumpido** | ❌ | {ex.GetType().Name}: {ex.Message} |"); }
@@ -360,6 +361,29 @@ internal static class Program
                 _detail = $"icono: {Cell("App A")?.Width} px (al 100 %: {normal}); tamaño: {size}; cabe y centrado: {fits}; tarjeta: {card}; menú: {menu}";
                 return size && fits && card && menu && Until(() => Item("Abrir otra ventana") is null, 2);
             });
+    }
+
+    private static void MissingDisplay()
+    {
+        Stop();
+        var c = Config();
+        c["displays"]!["fantasma"] = new JsonObject { ["name"] = "Pantalla fantasma" };
+        c["workspaces"]![0]!["panels"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "perdido", ["widget"] = "clock", ["monitor"] = "fantasma", ["x"] = 20, ["y"] = 20, ["width"] = 320, ["height"] = 168,
+        });
+        File.WriteAllText(ConfigFile, c.ToJsonString());
+        Start(_ => { });
+        Process.Start(_exe, ["--data", _data]); // opening it again shows the settings
+        Check("Trae los paneles de una pantalla desconectada", () =>
+        {
+            if (!Until(() => Floating("Espacios") is not null, 10)) return false;
+            ClickOn(Floating("Espacios")!);
+            if (!Until(() => Floating("Traer a la principal") is not null, 5)) return false;
+            ClickOn(Floating("Traer a la principal")!);
+            return Until(() => Floating("Traer a la principal") is null, 5) && Until(() => Config()["workspaces"]!.AsArray()
+                .SelectMany(w => w!["panels"]!.AsArray()).Any(x => (string)x!["id"]! == "perdido" && (string)x["monitor"]! != "fantasma"), 10);
+        });
     }
 
     private static void Accessibility()
