@@ -28,7 +28,7 @@ public sealed partial class SettingsWindow
         var path = new TextBox { Text = _s.DataFolder, IsReadOnly = true, Style = Ui.Style("GlassTextBox"), FontSize = 12.5, Margin = new Thickness(0, 8, 0, 0) };
         path.SetResourceReference(ForegroundProperty, "TextSecondaryBrush");
         Card(Loc.T("Todo se queda en este equipo"),
-            Loc.T("SackSpace no tiene cuentas ni envía estadísticas. Solo salen a internet el widget de Clima, a Open-Meteo con la ciudad que escribas; el de Uso de IA, a Anthropic con tu sesión de Claude Code; y, una vez al día, la pregunta a GitHub de si hay versión nueva (se apaga en General). Tus espacios, notas y tareas se guardan en esta carpeta, con una copia de seguridad automática del último cambio:"),
+            Loc.T("SackSpace no tiene cuentas ni envía estadísticas. Solo salen a internet los widgets que lo necesitan, si los añades (Clima a Open-Meteo, Uso de IA a Anthropic, Twitch a Twitch, Noticias a las fuentes que escribas e IP pública a api.ipify.org), los plugins de terceros que actives y, una vez al día, la pregunta a GitHub de si hay versión nueva (se apaga en General). Tus espacios, notas y tareas se guardan en esta carpeta, con una copia de seguridad automática del último cambio:"),
             null, path);
 
         var tools = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };

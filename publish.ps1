@@ -1,4 +1,4 @@
-﻿# Builds dist\SackSpace.exe: one self-contained file (the PC needs no .NET installed),
+﻿# Builds dist\exe\SackSpace.exe: one self-contained file (the PC needs no .NET installed),
 # then the wizard dist\SackSpace-Setup-<version>.exe.
 # Usage: .\publish.ps1                 tests, exe and wizard (on this PC)
 #        .\publish.ps1 -NoInstaller    tests and exe only (CI: the exe is signed before it goes into the wizard)
@@ -7,17 +7,19 @@ param([switch]$NoInstaller, [switch]$InstallerOnly)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $out = Join-Path $PSScriptRoot "dist"
+# The exe goes in a subfolder: Norton on Sack's PC blocks writing exactly dist\SackSpace.exe.
+$exeDir = Join-Path $out "exe"
 
 if (-not $InstallerOnly) {
     dotnet test SackSpace.slnx -c Release --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "Las pruebas fallaron; no se publica." }
 
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-    dotnet publish src/SackSpace/SackSpace.csproj -c Release -p:PublishSingleFile=true -o $out --nologo -v q
+    dotnet publish src/SackSpace/SackSpace.csproj -c Release -p:PublishSingleFile=true -o $exeDir --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish falló." }
 
-    Remove-Item (Join-Path $out "*.pdb") -ErrorAction SilentlyContinue
-    $exe = Get-Item (Join-Path $out "SackSpace.exe")
+    Remove-Item (Join-Path $exeDir "*.pdb") -ErrorAction SilentlyContinue
+    $exe = Get-Item (Join-Path $exeDir "SackSpace.exe")
     "Listo: {0} ({1:N1} MB)" -f $exe.FullName, ($exe.Length / 1MB)
 }
 if ($NoInstaller) { return }

@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'memoria.json'
-          $p = Start-Process dist/SackSpace.exe -ArgumentList '--data', (Join-Path $env:RUNNER_TEMP 'datos'), '--memory', $report -PassThru
+          $p = Start-Process dist/exe/SackSpace.exe -ArgumentList '--data', (Join-Path $env:RUNNER_TEMP 'datos'), '--memory', $report -PassThru
           if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force }
           if (-not (Test-Path $report)) { "::warning::Sin informe de memoria (¿el runner no muestra ventanas?)"; exit 0 }
           $m = Get-Content $report | ConvertFrom-Json
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-        run: ./sign.ps1 -File dist/SackSpace.exe -Configuration exe
+        run: ./sign.ps1 -File dist/exe/SackSpace.exe -Configuration exe
 
       - name: Inno Setup
         shell: pwsh

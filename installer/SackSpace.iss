@@ -4,7 +4,7 @@
 ; así que instalar encima actualiza y conserva los datos (%LOCALAPPDATA%\SackSpace).
 
 #define AppExe "SackSpace.exe"
-#define SourceExe AddBackslash(SourcePath) + "..\dist\" + AppExe
+#define SourceExe AddBackslash(SourcePath) + "..\dist\exe\" + AppExe
 #define FullVersion GetVersionNumbersString(SourceExe)
 #define AppVersion Copy(FullVersion, 1, RPos(".", FullVersion) - 1)
 
@@ -40,10 +40,22 @@ RestartApplications=no
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[CustomMessages]
+es.Autostart=Iniciar SackSpace con Windows
+en.Autostart=Start SackSpace with Windows
+pt.Autostart=Iniciar o SackSpace com o Windows
+es.Options=Opciones:
+en.Options=Options:
+pt.Options=Opções:
+es.DeleteData=¿Borrar también tus espacios, paneles, notas y ajustes de SackSpace?%n%nSi dices que no, se quedan en %1 y vuelven si lo instalas otra vez.
+en.DeleteData=Also delete your SackSpace workspaces, panels, notes and settings?%n%nIf you say no, they stay in %1 and come back if you install it again.
+pt.DeleteData=Apagar também seus espaços, painéis, notas e configurações do SackSpace?%n%nSe disser que não, ficam em %1 e voltam se você instalar de novo.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "autostart"; Description: "Iniciar SackSpace con Windows"; GroupDescription: "Opciones:"
+Name: "autostart"; Description: "{cm:Autostart}"; GroupDescription: "{cm:Options}"
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -69,4 +81,18 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(500);
   Result := True;
+end;
+
+// The app can turn on starting with Windows by itself (Personalizar > General), outside the wizard's task:
+// the value goes whatever way it got there. The data is only deleted if the user says so.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if CurUninstallStep <> usPostUninstall then Exit;
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SackSpace');
+  Data := ExpandConstant('{localappdata}\SackSpace');
+  if DirExists(Data) and not UninstallSilent and
+     (MsgBox(FmtMessage(CustomMessage('DeleteData'), [Data]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+    DelTree(Data, True, True, True);
 end;

@@ -19,7 +19,7 @@ Tu escritorio de Windows, ordenado por espacios. Paneles de cristal (fondo difum
 - **Iconos del escritorio por espacio** (Ajustes › General): cada espacio muestra solo los iconos que elijas, con el clic derecho sobre un icono o con el lápiz › Iconos. SackSpace oculta los de Windows mientras está abierto y los dibuja él; al salir vuelven. No mueve ni cambia ningún archivo.
 - **Fondos animados**: con Wallpaper Engine o Lively, el cristal toma el fondo de cada pantalla (su vista previa). También puede usar una imagen propia, o ser transparente y dejar ver el fondo en movimiento.
 - **Se guarda solo**: cada cambio se escribe al momento (con copia del anterior). Exportar e importar una copia desde Ajustes.
-- **Privado**: sin cuentas ni estadísticas. Solo salen a internet el widget de Clima (a Open-Meteo, con la ciudad que escribas) el de IP y Wi-Fi si activas la IP pública (a api.ipify.org), el de Noticias (a las fuentes que escribas) y el de Uso de IA (a Anthropic, con tu sesión de Claude Code, para leer tu uso de Claude; el de ChatGPT se lee de las sesiones de Codex en tu PC), y una vez al día la pregunta a GitHub de si hay versión nueva (se apaga en Ajustes › General). Todo queda en `%LOCALAPPDATA%\SackSpace`.
+- **Privado**: sin cuentas ni estadísticas. Solo salen a internet el widget de Clima (a Open-Meteo, con la ciudad que escribas) el de IP y Wi-Fi si activas la IP pública (a api.ipify.org), el de Noticias (a las fuentes que escribas), el de Twitch (a Twitch) y el de Uso de IA (a Anthropic, con tu sesión de Claude Code, para leer tu uso de Claude; el de ChatGPT se lee de las sesiones de Codex en tu PC), y una vez al día la pregunta a GitHub de si hay versión nueva (se apaga en Ajustes › General). Todo queda en `%LOCALAPPDATA%\SackSpace`.
 - **Se actualiza**: una vez al día pregunta a GitHub si hay versión nueva y te avisa; «Instalar» descarga el asistente, comprueba su huella SHA-256 y lo abre. Se apaga en Ajustes › General.
 - **Ligero**: 0 % de CPU en reposo y unos 80 MB de memoria; relojes y medidores se pausan con juegos o vídeos a pantalla completa y con la sesión bloqueada, y una pantalla tapada por una ventana maximizada deja de dibujarse. «Bloquear el diseño» (Ajustes › General) evita mover paneles sin querer.
 
@@ -51,7 +51,7 @@ Requiere el SDK de .NET 10 en Windows 10 2004 o posterior.
 ```powershell
 dotnet test SackSpace.slnx          # pruebas del núcleo
 dotnet run --project src/SackSpace  # arranca la app
-.\publish.ps1                       # dist\SackSpace.exe (un solo archivo autocontenido) y dist\SackSpace-Setup-<versión>.exe
+.\publish.ps1                       # dist\exe\SackSpace.exe (un solo archivo autocontenido) y dist\SackSpace-Setup-<versión>.exe
 ```
 
 El instalador se genera con [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`); su script es [installer/SackSpace.iss](installer/SackSpace.iss). Sin Inno Setup, `publish.ps1` solo genera el exe.
@@ -76,4 +76,4 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 - Aprobación de cada firma (approvers): [DarkSack](https://github.com/DarkSack).
 - Todos usan verificación en dos pasos en GitHub y en SignPath.
 
-**Privacidad.** SackSpace no envía nada a otros sistemas salvo lo que pides tú: el widget de Clima (la ciudad que escribas, a Open-Meteo), el de Uso de IA (tu sesión de Claude Code, a Anthropic) y la búsqueda diaria de actualizaciones (pregunta a api.github.com por la última versión; se apaga en Ajustes › General). Detalles en [installer/LICENCIA.txt](installer/LICENCIA.txt).
+**Privacidad.** SackSpace no envía nada a otros sistemas salvo lo que pides tú: el widget de Clima (la ciudad que escribas, a Open-Meteo), el de Uso de IA (tu sesión de Claude Code, a Anthropic), el de Twitch (a Twitch, tras iniciar sesión), el de Noticias (a las fuentes que escribas), la IP pública si la activas (a api.ipify.org), los plugins de terceros que actives y la búsqueda diaria de actualizaciones (pregunta a api.github.com por la última versión; se apaga en Personalizar › General). Detalles en [installer/LICENCIA.txt](installer/LICENCIA.txt).
