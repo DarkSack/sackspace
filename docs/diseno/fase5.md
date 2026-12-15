@@ -26,3 +26,23 @@ Cada tanda iba a ser una release. Sack decide cuándo se publica: hasta entonces
 - Cambiar de salida y mover el volumen de verdad (cambiarían el sonido del PC de Sack).
 - Batería en un portátil y Wi-Fi con nombre.
 - El aviso del recordatorio en la bandeja.
+
+## Tanda 2
+
+| Widget | Qué hace | Cómo lo lee | Dock |
+|---|---|---|---|
+| Procesos | Los que más procesador o memoria gastan, agrupados por nombre | `Process.GetProcesses` cada 3 s mientras se ve; solo mira, no cierra nada | No |
+| Tarjeta gráfica | Uso 3D y memoria de vídeo, de cualquier marca | Contadores PDH de Windows (`GPU Engine`, `GPU Adapter Memory`); nombre y memoria total del registro | Sí |
+| Bluetooth | Emparejados y cuáles están conectados | `DeviceInformation` (clásico y LE), cada 30 s | No |
+| Noticias | Titulares de fuentes RSS o Atom | `Core/Widgets/Feeds.cs`: sin DTD ni entidades externas, 2 MB como máximo, solo enlaces http(s); cada 30 min, compartido entre paneles | No |
+| Fechas | Días que faltan para tus fechas | `Nombre=dd/mm` o `Nombre=dd/mm/aaaa`; con año cuenta los años (cumpleaños) o, si se apaga, es un día único | Sí |
+
+### Probado
+
+- 196 pruebas (RSS y Atom, rechazo de XXE y de enlaces `file:`, fechas anuales, únicas y 29/02).
+- `--snapshot`: procesos reales, RX 6600 al 51 % con 4,0 de 8 GB, titulares del blog de .NET, fechas con «cumple 37». Este PC no tiene Bluetooth: dice «No hay dispositivos emparejados».
+
+### Sin probar
+
+- Bluetooth con dispositivos de verdad.
+- Una gráfica NVIDIA o Intel.
