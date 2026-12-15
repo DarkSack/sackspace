@@ -400,15 +400,16 @@ internal sealed class DockWindow : Window
     {
         var path = entry?.Target ?? windows.FirstOrDefault()?.Path;
         var aumid = entry?.Aumid ?? windows.FirstOrDefault()?.Aumid;
+        var relaunch = windows.FirstOrDefault()?.Relaunch;
         var cell = new Cell
         {
             View = null!, Entry = entry, Windows = windows, Key = entry is null ? "run:" + windows[0].Key : entry.Id,
-            Name = entry is { Name.Length: > 0 } ? Loc.T(entry.Name) : _manager.NameOf(path, aumid),
+            Name = entry is { Name.Length: > 0 } ? Loc.T(entry.Name) : _manager.NameOf(path, aumid, relaunch),
         };
         var image = new Image { Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        // The packaged app's icon first, then the exe's; a plain glyph when the shell gives neither.
-        var sources = new[] { aumid is null ? null : $"shell:AppsFolder\\{aumid}", entry?.Target, path }
+        // The app's icon as Start shows it, then the one its window gives, then the exe's; a plain glyph when there is none.
+        var sources = new[] { aumid is null ? null : $"shell:AppsFolder\\{aumid}", relaunch?.Icon, entry?.Target, path }
             .Where(x => !string.IsNullOrEmpty(x)).Distinct().Cast<string>().ToList();
         var px = (int)Math.Ceiling(IconSize * Math.Max(1.2, Settings.Magnification) * Monitor.Scale);
         var art = new Canvas { Width = IconSize, Height = IconSize };
@@ -608,7 +609,11 @@ internal sealed class DockWindow : Window
     private void Launch(Cell cell)
     {
         string? error = null;
-        var ok = cell.Entry is { Aumid: { } aumid } ? InstalledApps.Launch($"shell:AppsFolder\\{aumid}", out error)
+        var again = cell.Windows.FirstOrDefault()?.Relaunch?.Target;
+        // An id only its own windows use (no Start entry) cannot be opened by id.
+        bool Known(string id) => ShellNames.AppName(id) is not null;
+        var ok = cell.Entry is null && again is not null && (cell.Windows[0].Aumid is not { } own || !Known(own)) ? InstalledApps.Launch(again, out error)
+            : cell.Entry is { Aumid: { } aumid } && (cell.Entry.Target is null || Known(aumid)) ? InstalledApps.Launch($"shell:AppsFolder\\{aumid}", out error)
             : (cell.Entry?.Target ?? cell.Windows.FirstOrDefault()?.Path) is { } path ? InstalledApps.Launch(path, out error)
             : cell.Windows.FirstOrDefault()?.Aumid is { } running ? InstalledApps.Launch($"shell:AppsFolder\\{running}", out error)
             : false;
@@ -660,7 +665,7 @@ internal sealed class DockWindow : Window
         {
             Kind = DockKind.App,
             Name = cell.Name,
-            Target = w.Path is { } p && !p.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) ? p : null,
+            Target = w.Relaunch?.Target ?? (w.Path is { } p && !p.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) ? p : null),
             Aumid = w.Aumid,
         };
         if (entry.Target is null && entry.Aumid is null) return;

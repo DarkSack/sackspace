@@ -62,4 +62,14 @@ public class DockGroupingTests
         Assert.All(BuiltInWidgets.All, d => Assert.True(d.Surfaces.HasFlag(WidgetSurface.Panel), d.Id));
         Assert.True(BuiltInWidgets.Find(BuiltInWidgets.Weather)!.Permissions.HasFlag(WidgetPermission.Internet));
     }
+
+    [Fact]
+    public void A_window_can_say_what_its_app_is()
+    {
+        var r = Relaunch.From("Claude Cuenta 2", @"C:\c2\c2.ico,0", "\"C:\\c2\\Claude Cuenta 2.exe\"", _ => true);
+        Assert.Equal(new Relaunch("Claude Cuenta 2", @"C:\c2\c2.ico", @"C:\c2\Claude Cuenta 2.exe"), r);
+        // A resource name, an icon inside a dll and a command with arguments are not usable as they come.
+        Assert.Null(Relaunch.From("@app.dll,-5", @"C:\a\app.dll,3", @"C:\a\app.exe --profile x", _ => true));
+        Assert.Null(Relaunch.From(null, @"C:\gone.ico,0", @"C:\gone.exe", _ => false));
+    }
 }

@@ -7,6 +7,29 @@ public sealed record OpenWindow(long Handle, string? Path, string? Aumid, string
 {
     /// <summary>How unpinned windows are grouped: AppUserModelID first, then the exe.</summary>
     public string Key => Aumid ?? Path ?? $"hwnd:{Handle}";
+
+    /// <summary>What the window itself says its app is (System.AppUserModel.Relaunch*): two copies of one exe can differ only here.</summary>
+    public Relaunch? Relaunch { get; init; }
+}
+
+/// <summary>How a window wants its app named, drawn and opened again. Any of them may be missing.</summary>
+/// <param name="Name">Plain text; null for a resource reference.</param>
+/// <param name="Icon">An icon file.</param>
+/// <param name="Target">The exe to open, when the command is an exe and nothing more.</param>
+public sealed record Relaunch(string? Name, string? Icon, string? Target)
+{
+    /// <summary>From the raw properties ("Name" or "@dll,-1"; "file.ico,0"; a command line).</summary>
+    public static Relaunch? From(string? name, string? icon, string? command, Func<string, bool> exists)
+    {
+        name = string.IsNullOrWhiteSpace(name) || name.StartsWith('@') ? null : name.Trim();
+        var comma = icon?.LastIndexOf(',') ?? -1;
+        if (comma > 0) icon = icon![..comma];
+        icon = icon?.Trim().Trim('"');
+        if (icon is null || !icon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) || !exists(icon)) icon = null;
+        var exe = command?.Trim().Trim('"');
+        if (exe is null || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !exists(exe)) exe = null;
+        return name is null && icon is null && exe is null ? null : new Relaunch(name, icon, exe);
+    }
 }
 
 /// <summary>A pinned app: an exe or shortcut path, and its AppUserModelID when it has one (Store apps).</summary>

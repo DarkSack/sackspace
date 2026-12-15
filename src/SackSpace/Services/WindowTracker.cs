@@ -24,8 +24,8 @@ public sealed class WindowTracker : IDisposable
     /// <summary>Windows asking for attention (their taskbar button would flash) until they come to the front.</summary>
     public IReadOnlySet<IntPtr> Flashing => _flashing;
     public event Action? Changed;
-    /// <summary>The window last brought to the front (any app, ours excluded only by the Dock's lists).</summary>
-    public IntPtr Active { get; private set; } = Native.GetForegroundWindow();
+    /// <summary>The window in front. While that is one of SackSpace's own (the desktop, the Dock), the app that was, like the taskbar does.</summary>
+    public IntPtr Active { get; private set; }
 
     /// <summary>Off: windows on the other virtual desktops count too. Setting it lists the windows again.</summary>
     public bool OnlyThisDesktop
@@ -50,6 +50,29 @@ public sealed class WindowTracker : IDisposable
         _shellMessage = (int)Native.RegisterWindowMessage("SHELLHOOK");
         _source.AddHook(Hook);
         Native.RegisterShellHookWindow(_source.Handle);
+        ReadActive();
+    }
+
+    /// <summary>After a shell message or the foreground event (which also comes when the focus goes back without a message): true if it changed.</summary>
+    private bool ReadActive()
+    {
+        var front = Native.GetForegroundWindow();
+        if (front == IntPtr.Zero) return false;
+        Native.GetWindowThreadProcessId(front, out var pid);
+        if (pid == _ownPid && !AppWindows.IsAppWindow(front))
+        {
+            if (Active != IntPtr.Zero) return false;
+            // Just started: the app on top, because windows are listed from the top down.
+            front = _windows.Keys.FirstOrDefault(h => !Native.IsIconic(h));
+        }
+        if (front == Active) return false;
+        Active = front;
+        return true;
+    }
+
+    public void ForegroundChanged()
+    {
+        if (ReadActive()) Changed?.Invoke();
     }
 
     private IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -57,8 +80,8 @@ public sealed class WindowTracker : IDisposable
         if (msg != _shellMessage) return IntPtr.Zero;
         var code = (int)wParam.ToInt64();
         var target = lParam;
-        var activated = code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED && target != Active;
-        if (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED) Active = target;
+        // Asked, not taken from the message, which can say 0 with the focus still in an app.
+        var activated = (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED) && ReadActive();
         // A switch of virtual desktop sends no shell message, but some window comes to the front (or none, on an
         // empty desktop): a window we did not list, or one of ours now on another desktop, means list again.
         // One IsWindowOnCurrentVirtualDesktop per listed window and activation; the undocumented
@@ -110,7 +133,7 @@ public sealed class WindowTracker : IDisposable
             var parentPath = parent == 0 ? null : Native.ProcessPath(parent);
             if (HelperProcess.BelongsToParent(path, System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileDescription, parentPath)) path = parentPath;
         }
-        return new OpenWindow(h.ToInt64(), path, aumid, title);
+        return new OpenWindow(h.ToInt64(), path, aumid, title) { Relaunch = AppWindows.Relaunch(h) };
     }
 
     public void Dispose()

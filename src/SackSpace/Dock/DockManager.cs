@@ -49,6 +49,7 @@ internal sealed class DockManager : IDisposable
         _toastTimer.Tick += (_, _) => CloseToast();
         _s.Governor.FullscreenChanged += f => { foreach (var d in _docks) d.SetFullscreen(f); };
         _s.Governor.WindowsMayHaveChanged += IntelliHide;
+        _s.Governor.Foreground += _ => _tracker?.ForegroundChanged();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Restart(_rebuild);
         // A crash or a kill left the taskbar hidden: give it back before anything else.
         if (!Settings.Enabled || !Settings.HideTaskbar) RestoreTaskbar();
@@ -146,7 +147,7 @@ internal sealed class DockManager : IDisposable
     }
 
     /// <summary>The app's own name (FileDescription), never the window title (dock.md, «Identidad de una app»).</summary>
-    public string NameOf(string? path, string? aumid)
+    public string NameOf(string? path, string? aumid, Relaunch? relaunch = null)
     {
         var key = aumid ?? path ?? "";
         if (_names.TryGetValue(key, out var known)) return known;
@@ -155,6 +156,7 @@ internal sealed class DockManager : IDisposable
         {
             // Packaged apps (Terminal, Store apps) are named by the shell; their exe's description is often internal.
             if (aumid is not null) name = ShellNames.AppName(aumid);
+            if (string.IsNullOrWhiteSpace(name)) name = relaunch?.Name;
             if (string.IsNullOrWhiteSpace(name))
                 name = path is not null && !path.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path)
                     ? FileVersionInfo.GetVersionInfo(path) is { FileDescription: { Length: > 0 } d } ? d.Trim() : Path.GetFileNameWithoutExtension(path)

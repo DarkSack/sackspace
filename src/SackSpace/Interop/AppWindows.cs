@@ -46,13 +46,20 @@ internal static class AppWindows
     }
 
     /// <summary>The window's AppUserModelID (Store apps, and desktop apps that set one); null when it has none.</summary>
-    public static string? AppUserModelId(IntPtr hwnd)
+    public static string? AppUserModelId(IntPtr hwnd) => Property(hwnd, 5);
+
+    /// <summary>The name, icon and command the window gives for its app (System.AppUserModel.Relaunch*).</summary>
+    public static SackSpace.Core.Dock.Relaunch? Relaunch(IntPtr hwnd) =>
+        SackSpace.Core.Dock.Relaunch.From(Property(hwnd, 4), Property(hwnd, 3), Property(hwnd, 2), System.IO.File.Exists);
+
+    /// <summary>A text property of the System.AppUserModel set.</summary>
+    private static string? Property(IntPtr hwnd, uint pid)
     {
         var iid = typeof(IPropertyStore).GUID;
         if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0 || store is null) return null;
         try
         {
-            var key = new PropertyKey { Fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Pid = 5 };
+            var key = new PropertyKey { Fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Pid = pid };
             if (store.GetValue(ref key, out var pv) != 0) return null;
             try { return pv.Vt == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(pv.Pointer) : null; }
             finally { PropVariantClear(ref pv); }

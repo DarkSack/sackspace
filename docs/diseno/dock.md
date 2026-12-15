@@ -64,6 +64,7 @@ Servicio en `Services/WindowTracker.cs`, compartido por todos los Docks. Está h
 | Soltar archivos sobre un icono | Abrir esos archivos con esa app | | |
 
 - **Marcas bajo el icono:** un punto si la app tiene una ventana y dos si tiene varias; una barrita de acento, y la placa iluminada, si la ventana de delante es suya (`HSHELL_WINDOWACTIVATED`); un punto pulsante de acento con `HSHELL_FLASH`, hasta que la app pasa delante. En UI Automation, «N ventanas abiertas» como estado del elemento.
+- **App de delante:** si el foco lo tiene una ventana de SackSpace que no es una app (el escritorio, el Dock), sigue marcada la app anterior, como en la barra de Windows.
 - **Abrir:** al lanzar una app el icono da dos saltitos (nada con «menos movimiento»), para que se note el clic mientras la app tarda en salir.
 - **Mini-widgets:** clic abre su superficie `Popover` anclada sobre el elemento. Se cierra al hacer clic fuera, con Esc o al abrir otra.
 - **Teclado:** `Ctrl+Alt+Shift+D` lleva el foco al Dock (como el buscador, `Ctrl+Alt+Shift+F`, para no robar AltGr). Flechas para moverse, Intro para activar, Menú contextual con la tecla de aplicación y Esc para salir. Cada elemento tiene nombre en UI Automation.
@@ -172,7 +173,7 @@ El Dock va encima de las ventanas de las apps, así que no usa el fondo de panta
 
 ## Nombre de cada app
 
-Sale de la app fijada o, si no está fijada, de `FileVersionInfo.FileDescription` del exe. Nunca del título de la ventana: en el prototipo, Windows Terminal salía como «claude» porque ese era el título de la pestaña.
+Sale de la app fijada o, si no está fijada, del nombre que le da el menú Inicio a su AppUserModelID, del que declara la propia ventana (`System.AppUserModel.RelaunchDisplayNameResource`) o de `FileVersionInfo.FileDescription` del exe, en ese orden. El icono y el exe que se abre siguen la misma idea (`RelaunchIconResource`, `RelaunchCommand`): dos copias del mismo exe con cuentas distintas solo se distinguen ahí. Nunca del título de la ventana: en el prototipo, Windows Terminal salía como «claude» porque ese era el título de la pestaña.
 
 ## Fuera de la 0.6
 
