@@ -59,11 +59,11 @@ Servicio en `Services/WindowTracker.cs`, compartido por todos los Docks. Está h
 | Clic | Abrir | Si está delante, minimizar; si no, restaurar y activar | Activar la siguiente de ese grupo; con el puntero encima, tira de vistas previas |
 | Clic central | Abrir otra | Abrir otra | Abrir otra |
 | Clic derecho | Menú: Fijar o quitar, Abrir la ubicación, Quitar del Dock | + Abrir otra ventana, Cerrar la ventana | + Abrir otra ventana, Cerrar todas |
-| Pasar el puntero | Nombre tras 400 ms | Nombre + vista previa (`DwmRegisterThumbnail`, la compone el DWM sin copiar píxeles) | Tira de vistas previas |
+| Pasar el puntero | Nombre al instante | Nombre y, a los 400 ms, una tarjeta con título, miniatura (`DwmRegisterThumbnail`, la compone el DWM sin copiar píxeles) y botón de cerrar. Minimizada: su icono | Una tarjeta por ventana |
 | Arrastrar un icono | Reordenar: los que el puntero va pasando se apartan un hueco. Soltarlo fuera lo quita, con «Deshacer» en el aviso. | | |
 | Soltar archivos sobre un icono | Abrir esos archivos con esa app | | |
 
-- **Marcas bajo el icono:** un punto si la app tiene ventanas; una barrita de acento si la ventana de delante es suya (`HSHELL_WINDOWACTIVATED`); un punto pulsante de acento con `HSHELL_FLASH`, hasta que la app pasa delante. En UI Automation, «N ventanas abiertas» como estado del elemento.
+- **Marcas bajo el icono:** un punto si la app tiene una ventana y dos si tiene varias; una barrita de acento, y la placa iluminada, si la ventana de delante es suya (`HSHELL_WINDOWACTIVATED`); un punto pulsante de acento con `HSHELL_FLASH`, hasta que la app pasa delante. En UI Automation, «N ventanas abiertas» como estado del elemento.
 - **Abrir:** al lanzar una app el icono da dos saltitos (nada con «menos movimiento»), para que se note el clic mientras la app tarda en salir.
 - **Mini-widgets:** clic abre su superficie `Popover` anclada sobre el elemento. Se cierra al hacer clic fuera, con Esc o al abrir otra.
 - **Teclado:** `Ctrl+Alt+Shift+D` lleva el foco al Dock (como el buscador, `Ctrl+Alt+Shift+F`, para no robar AltGr). Flechas para moverse, Intro para activar, Menú contextual con la tecla de aplicación y Esc para salir. Cada elemento tiene nombre en UI Automation.
@@ -80,7 +80,7 @@ Se dice en Ajustes › Dock:
 
 | Valor | Qué hace | Coste medido (ADR 0001) |
 |---|---|---|
-| `grow` (por defecto) | Solo el icono bajo el puntero crece a 1,2, en 120 ms | 0,9 % de un núcleo a 21 cuadros/s |
+| `grow` (por defecto) | El icono bajo el puntero crece a 1,12 con una placa iluminada detrás; al pulsar se hunde a 0,88 | 0,9 % de un núcleo a 21 cuadros/s |
 | `magnify` | Aumento al estilo macOS: el icono crece hasta `magnification` (1,0 a 1,8; por defecto 1,45) y los vecinos bajan con un coseno en un radio de 2 iconos y se apartan; el cristal se ensancha con ellos y, al salir el puntero, todo vuelve en 160 ms | 8 % de un núcleo a 30 cuadros/s, solo mientras el puntero se mueve. Ajustes lo dice al encenderlo |
 | `none` | Sin efecto | 0 |
 
@@ -156,7 +156,19 @@ La GPU queda descartada. Bajaba el coste del aumento a la mitad, pero sumaba uno
 
 ## Material
 
-El Dock va encima de las ventanas de las apps, así que no usa el fondo de pantalla difuminado: mentiría sobre lo que hay detrás. Lleva el tinte del tema con la opacidad del nivel 1 subida a 0,80, el borde con luz y la sombra horneada. Un fondo acrílico del DWM con esquinas propias queda por probar en la Fase 4.
+El Dock va encima de las ventanas de las apps, así que no usa el fondo de pantalla difuminado: mentiría sobre lo que hay detrás. En Windows 11 lleva **cristal en vivo**: lo que de verdad hay detrás, desenfocado por el DWM.
+
+- **Cómo (`DockGlass`):** WPF no puede desenfocar lo que hay detrás de una ventana. Debajo de la del Dock va otra que solo contiene un `HostBackdropBrush` de `Windows.UI.Composition`, recortado con las esquinas del tema y con su tinte encima. Es transparente a los clics y la dibuja el DWM, así que no toca el render por software. Memoria medida con y sin cristal: la misma (111–115 MB en la instancia de prueba).
+- **Tinte (`DockGlassOpacity`):** el más fino con el que el texto llega a 4,5:1 sobre la peor ventana posible detrás (blanca con un tema oscuro, negra con uno claro).
+- **Cuerpo (`DockPlate`):** sombra solo por fuera, borde con luz por dentro, una línea oscura de 1 px por fuera para que el canto se lea sobre ventanas claras, y el reflejo del tema. La sombra se hornea una vez con el hueco ya cortado y se estira en tres trozos cuando la barra crece: recortarla en cada cuadro subía el aumento del 10 % al 17 % de un núcleo.
+- **Sin cristal en vivo** (Windows 10, material `solid`, transparencia apagada o contraste alto): el tinte del tema con opacidad de 0,80 o más, como antes. Las capturas de `--snapshot` también salen así, porque el cristal solo existe en pantalla.
+
+## Composición
+
+- **Iconos al mismo tamaño visual (`IconFit`):** los del Shell llenan su cuadro de formas muy distintas. Cada uno se escala para que ocupe la misma área (un cuadrado macizo, 0,82 de la casilla; un círculo, 0,92) y se centra por lo que dibuja, con tope de 0,94. Se piden a 256 px y se reducen una vez a su tamaño.
+- **Zonas:** una línea fina separa los mini-widgets, las apps fijadas, las abiertas sin fijar y el grupo de la derecha. No cuenta como elemento ni se repite junto a un separador del usuario.
+- **Sin casillas de fondo:** reloj, medidores y buscador van directamente sobre el cristal. La placa iluminada queda para el puntero y, más tenue, para la app de delante.
+- **Movimiento al cambiar:** lo que sigue en el Dock se desliza desde donde estaba (240 ms), lo nuevo crece y la barra cambia de largo a la vez.
 
 ## Nombre de cada app
 

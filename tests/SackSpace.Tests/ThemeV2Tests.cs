@@ -15,6 +15,17 @@ public class ThemeV2Tests
     }
 
     [Fact]
+    public void Dock_text_reads_on_live_glass_over_any_window()
+    {
+        Assert.All(BuiltInThemes.All, t =>
+        {
+            var r = ResolvedTheme.Resolve(t, new AppearanceSettings(), null, null);
+            foreach (var behind in new[] { Argb.Parse("#FFFFFF"), Argb.Parse("#000000") })
+                Assert.True(Contrast.Ratio(Contrast.Over(behind, r.GlassTint, r.DockGlassOpacity), r.Foreground) >= 4.4, $"{t.Id}: {r.DockGlassOpacity}");
+        });
+    }
+
+    [Fact]
     public void Bad_v2_fields_are_refused()
     {
         var t = new ThemeDefinition

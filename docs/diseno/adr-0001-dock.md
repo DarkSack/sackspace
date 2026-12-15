@@ -45,7 +45,7 @@ El rastreador encontró las 9 ventanas en 17,8 ms con `EnumWindows`. Atendió 3 
 2. **Ventana en capas (`AllowsTransparency`), como el escritorio.** La ventana normal con transparencia del DWM no mejora el coste de forma clara. Además pierde algo importante: los píxeles transparentes de una ventana en capas dejan pasar los clics, y los de una ventana normal no.
 3. **El efecto por defecto es «crecer».** Solo el icono bajo el puntero crece a 1,2, con una animación de 120 ms. Cumple el presupuesto: 0,9 % a 21 cuadros/s y 4 % a 36.
 4. **El aumento al estilo macOS es opcional y viene apagado.** Cuesta un 8 % de un núcleo a 30 cuadros/s, solo mientras el puntero se mueve sobre el Dock. Ajustes lo dice al encenderlo. Con él encendido, el tope de cuadros del Dock es de 30 y no de 60.
-5. **El cristal del Dock no usa el fondo difuminado.** El Dock queda encima de las ventanas de las apps, y el fondo de pantalla difuminado mentiría sobre lo que hay detrás. Usa el tinte del tema con la opacidad del nivel 1 subida a 0,80. Un fondo acrílico del DWM con esquinas propias queda por probar en la Fase 4.
+5. **El cristal del Dock no usa el fondo difuminado.** El Dock queda encima de las ventanas de las apps, y el fondo de pantalla difuminado mentiría sobre lo que hay detrás. Usa el tinte del tema con la opacidad del nivel 1 subida a 0,80. Un fondo acrílico del DWM con esquinas propias queda por probar en la Fase 4. **Hecho el 15-dic-2026** con `Windows.UI.Composition` en una ventana aparte (dock.md, «Material»); el tinte opaco queda de reserva.
 
 ## Consecuencias
 

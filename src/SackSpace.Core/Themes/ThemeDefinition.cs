@@ -281,6 +281,11 @@ public sealed record ResolvedTheme(
     public double DockCornerRadius { get; init; }
     /// <summary>Opacity of the Dock's tint: level 1 of liquid-glass.md, never under 0.80.</summary>
     public double DockOpacity { get; init; } = 0.8;
+    /// <summary>
+    /// The tint over the Dock's live glass: as thin as the text allows with the worst window behind it
+    /// (a white one for a dark theme, a black one for a light theme).
+    /// </summary>
+    public double DockGlassOpacity { get; init; } = 0.6;
     public string Motion { get; init; } = "normal";
 
     public static ResolvedTheme Resolve(ThemeDefinition theme, AppearanceSettings settings, string? workspaceAccent, Argb? wallpaperColor, SystemLook? systemLook = null)
@@ -324,6 +329,8 @@ public sealed record ResolvedTheme(
             Shadow = Math.Clamp(theme.Shadow ?? 0.22, 0, 0.6),
             DockCornerRadius = Math.Clamp(theme.Dock?.CornerRadius ?? corner + 4, 0, 48),
             DockOpacity = material == "solid" ? 1 : Math.Clamp(Math.Max(0.8, opacity + (theme.Dock?.TintBoost ?? 0.05)), 0, 1),
+            DockGlassOpacity = material == "solid" ? 1 : Contrast.OpacityFor(
+                theme.IsDark ? new Argb(255, 255, 255, 255) : new Argb(255, 0, 0, 0), Argb.Parse(theme.GlassTint), Argb.Parse(theme.Foreground), material == "glass-night" ? 0.6 : 0.4),
             Motion = theme.Motion ?? "normal",
         };
     }

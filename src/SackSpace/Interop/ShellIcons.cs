@@ -29,13 +29,16 @@ internal static class ShellIcons
 
     /// <param name="sizePx">Pixel size wanted (DIPs × monitor scale).</param>
     public static Task<ImageSource?> GetAsync(string parsingName, int sizePx) =>
-        Cache.GetOrAdd((parsingName, sizePx), key =>
-        {
-            _ = Worker.Value;
-            var done = new TaskCompletionSource<ImageSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            Queue.Add((key.Item1, key.Item2, done));
-            return done.Task;
-        });
+        Cache.GetOrAdd((parsingName, sizePx), key => ReadAsync(key.Item1, key.Item2));
+
+    /// <summary>The same, not kept: for a caller that makes its own smaller copy (a 256 px icon is 256 KB).</summary>
+    public static Task<ImageSource?> ReadAsync(string parsingName, int sizePx)
+    {
+        _ = Worker.Value;
+        var done = new TaskCompletionSource<ImageSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Queue.Add((parsingName, sizePx, done));
+        return done.Task;
+    }
 
     private static void Loop()
     {

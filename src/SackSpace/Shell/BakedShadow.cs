@@ -14,7 +14,7 @@ namespace SackSpace.Shell;
 /// </summary>
 public sealed class BakedShadow : FrameworkElement
 {
-    private const double Pad = 40;
+    public const double Pad = 40;
     private static readonly Dictionary<(int W, int H, int R, int Dpi), ImageSource> Cache = new();
 
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(
@@ -42,7 +42,7 @@ public sealed class BakedShadow : FrameworkElement
         dc.DrawImage(Get(w, h, Radius, scale), new Rect(-Pad, -Pad, w + 2 * Pad, h + 2 * Pad));
     }
 
-    private static ImageSource Get(double w, double h, double radius, double scale)
+    public static ImageSource Get(double w, double h, double radius, double scale)
     {
         var key = ((int)Math.Round(w), (int)Math.Round(h), (int)Math.Round(radius), (int)Math.Round(scale * 96));
         if (Cache.TryGetValue(key, out var cached)) return cached;

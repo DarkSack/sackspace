@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using SackSpace.Core.Dock;
@@ -32,8 +33,10 @@ internal sealed class DockWindow : Window
     private readonly AppServices _s;
     private readonly StackPanel _row = new();
     private readonly Border _bar = new();
-    /// <summary>The bar's glass, apart from the row so it can widen under magnified icons without a new layout.</summary>
-    private readonly Border _plate = new();
+    /// <summary>The bar's body, apart from the row so it can widen under magnified icons without a new layout.</summary>
+    private readonly DockPlate _plate = new();
+    /// <summary>The live glass under the window; null where Windows cannot, or with the solid material.</summary>
+    private DockGlass? _glass;
     private readonly Grid _frame = new();
     private readonly TranslateTransform _slide = new();
     private readonly List<Cell> _cells = [];
@@ -41,7 +44,6 @@ internal sealed class DockWindow : Window
     private readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };
     private readonly DispatcherTimer _flashTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    private readonly BakedShadow _shadow = new() { Radius = 22 };
     private Point? _pendingHover;
     private double _spread;
     private EdgeStrip? _strip;
@@ -55,18 +57,32 @@ internal sealed class DockWindow : Window
     private Cell? _dragging;
 
     public MonitorInfo Monitor { get; private set; }
+    public SackSpace.Core.Themes.ResolvedTheme Theme => _s.Theme.Current;
     private DockSettings Settings => _s.Session.Config.Dock;
     private double IconSize => Settings.IconSize;
     private bool Vertical => Settings.Vertical;
+
+    /// <summary>Between the icons' cells and the bar's edge; the marks of open apps live there.</summary>
+    private const double Pad = 8;
+    private double TileCorner => Math.Clamp(_plate.Corner - Pad, 6, IconSize * 0.3);
 
     /// <summary>One thing in the Dock as drawn: a config entry, or the windows of an unpinned app.</summary>
     private sealed class Cell
     {
         public required FrameworkElement View;
+        /// <summary>The same thing across rebuilds, so it can slide from where it was.</summary>
+        public string Key = "";
         public DockEntry? Entry;
         public string Name = "";
         public List<OpenWindow> Windows = [];
-        public Border? Dot;
+        /// <summary>The label over the cell; the name when it has nothing better to say (the clock says the date).</summary>
+        public Func<string?>? Hint;
+        /// <summary>Lit square behind the icon: under the pointer, and for the app in front.</summary>
+        public Border? Tile;
+        public bool Front, Pressed;
+        /// <summary>The icon alone grows and sinks; Scale and Shift move the whole cell.</summary>
+        public readonly ScaleTransform Art = new();
+        public Border? Dot, Dot2;
         public readonly ScaleTransform Scale = new();
         public readonly TranslateTransform Shift = new();
         public double Extent;
@@ -92,7 +108,6 @@ internal sealed class DockWindow : Window
 
         _bar.Child = _row;
         _frame.RenderTransform = _slide;
-        _frame.Children.Add(_shadow);
         _frame.Children.Add(_plate);
         _frame.Children.Add(_bar);
         Content = _frame;
@@ -104,6 +119,15 @@ internal sealed class DockWindow : Window
         {
             foreach (var c in _cells.Where(c => c.Dot?.Tag is true)) c.Dot!.Opacity = c.Dot.Opacity > 0.5 ? 0.25 : 1;
         };
+        _plate.ShapeChanged += SyncGlass;
+        _slide.Changed += (_, _) => SyncGlass();
+        IsVisibleChanged += (_, _) =>
+        {
+            SyncGlass();
+            _glass?.Show(IsVisible);
+            // Also the first time: the Dock is filled before it is shown, so its mini views start here.
+            foreach (var c in _contexts) c.SetVisible(!_concealed && IsVisible);
+        };
         _hoverTimer.Tick += (_, _) => { _hoverTimer.Stop(); if (_pendingHover is { } p) Hover(p); };
 
         SourceInitialized += (_, _) =>
@@ -113,6 +137,8 @@ internal sealed class DockWindow : Window
             var ex = (long)Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE);
             Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (IntPtr)(ex | Native.WS_EX_TOOLWINDOW | DockNative.WS_EX_NOACTIVATE));
             HwndSource.FromHwnd(_hwnd)!.AddHook(Hook);
+            _glass = DockGlass.Create();
+            ApplyMaterial();
             // Get this monitor's DPI before measuring.
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, Monitor.WorkArea.Left, Monitor.WorkArea.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         };
@@ -137,28 +163,33 @@ internal sealed class DockWindow : Window
 
     public void Build(IReadOnlyList<OpenWindow> windows, IReadOnlyList<string> gameFolders)
     {
+        // Where everything was, to slide from there: measured from the middle, because the bar stays centred.
+        var length = RowLength;
+        Dictionary<string, double>? before = null;
+        if (IsVisible && !_concealed && !Anim.Reduced && _cells.Count > 0 && _row.Orientation == (Vertical ? Orientation.Vertical : Orientation.Horizontal))
+        {
+            before = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in _cells) before.TryAdd(c.Key, SlotMid(c) - length / 2);
+        }
+
         foreach (var c in _contexts) c.SetVisible(false);
         foreach (var d in _cells.Select(c => c.View).OfType<FrameworkElement>()) DisposeWidget(d);
         _contexts.Clear();
         _cells.Clear();
         _row.Children.Clear();
+        _grown = null;
+        _divide = false;
         ClosePopover();
 
         _row.Orientation = Vertical ? Orientation.Vertical : Orientation.Horizontal;
-        var pad = 6.0;
-        _row.Margin = Vertical ? new Thickness(pad, pad + 2, pad, pad + 2) : new Thickness(pad + 2, pad, pad + 2, pad);
+        _row.Margin = Vertical ? new Thickness(Pad, Pad + 2, Pad, Pad + 2) : new Thickness(Pad + 2, Pad, Pad + 2, Pad);
         var items = Settings.Items;
-        var theme = _s.Theme.Current;
-        var corner = Math.Min(theme.DockCornerRadius, IconSize / 2 + pad);
-        _plate.CornerRadius = new CornerRadius(corner);
-        _shadow.Radius = corner;
-        var glass = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
-        _plate.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(theme.DockOpacity * 255), glass.R, glass.G, glass.B)); // level 1 (liquid-glass.md)
-        _plate.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
-        _plate.SetResourceReference(Border.BorderThicknessProperty, "RimThickness");
-        _plate.BeginAnimation(MarginProperty, null); // a rebuild under the pointer starts from rest
-        _plate.Margin = new Thickness(0);
-        // The rim's width inside the row's box, so icons sit where they did when the bar held them.
+        _plate.Vertical = Vertical;
+        _plate.Corner = Math.Min(Theme.DockCornerRadius, IconSize / 2 + Pad);
+        _plate.BeginAnimation(DockPlate.GrowProperty, null); // a rebuild under the pointer starts from rest
+        _plate.Grow = 0;
+        ApplyMaterial();
+        // The rim's width inside the row's box, so nothing is drawn over it.
         _bar.SetResourceReference(Border.PaddingProperty, "RimThickness");
         // Room for the grown icon on the side away from the edge, and 8 DIP from the edge.
         var magnify = Settings.HoverEffect == "magnify";
@@ -182,6 +213,7 @@ internal sealed class DockWindow : Window
         var groups = DockGrouping.Group(pinned, mine, gameFolders);
 
         foreach (var e in items.Where(i => i.Kind == DockKind.Widget && i.Zone == "left")) AddWidget(e);
+        _divide = true;
         var app = 0;
         foreach (var e in items.Where(i => i.Kind is DockKind.App or DockKind.Separator))
         {
@@ -189,27 +221,138 @@ internal sealed class DockWindow : Window
             var g = groups[app++];
             AddApp(e, g.Windows.ToList());
         }
+        _divide = true; // what is pinned, and what only happens to be open
         if (Settings.ShowRunning)
             foreach (var g in groups.Skip(pinned.Count)) AddApp(null, g.Windows.ToList());
+        _divide = true;
         foreach (var e in items.Where(i => i.Kind == DockKind.Widget && i.Zone == "right")) AddWidget(e);
         foreach (var e in items.Where(i => i.Kind == DockKind.Search)) AddSearch(e);
         if (_cells.Count == 0) AddSearch(null);
 
         UpdateFlash();
         foreach (var c in _contexts) c.SetVisible(!_concealed && IsVisible);
+        if (before is not null) Settle(before, length);
+        if (IsMouseOver) Hover(Mouse.GetPosition(_row));
     }
 
-    private Button NewCell(Cell cell, double width)
+    private double RowLength => Vertical ? _row.ActualHeight : _row.ActualWidth;
+
+    /// <summary>After a rebuild: what stayed slides from where it was, what is new grows in, and the bar changes length with them.</summary>
+    private void Settle(Dictionary<string, double> before, double length)
     {
+        UpdateLayout();
+        var now = RowLength;
+        var axis = Vertical ? TranslateTransform.YProperty : TranslateTransform.XProperty;
+        foreach (var c in _cells)
+        {
+            if (before.TryGetValue(c.Key, out var was))
+            {
+                var from = was - (SlotMid(c) - now / 2);
+                if (Math.Abs(from) > 0.5) c.Shift.BeginAnimation(axis, Once(from, 0, 240, Anim.Ease));
+                continue;
+            }
+            c.View.BeginAnimation(OpacityProperty, Once(0, 1, 160, Anim.Ease));
+            c.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, Once(0.4, 1, 260, Anim.Spring));
+            c.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, Once(0.4, 1, 260, Anim.Spring));
+        }
+        // A shorter bar starts longer than its place only as far as the window's margin reaches.
+        var grow = Math.Min((length - now) / 2, 14);
+        if (Math.Abs(grow) > 0.5) _plate.BeginAnimation(DockPlate.GrowProperty, Once(grow, 0, 240, Anim.Ease));
+    }
+
+    /// <summary>An animation that leaves the plain value behind, so later code can set it directly.</summary>
+    private static DoubleAnimation Once(double from, double to, int ms, IEasingFunction ease) =>
+        new(from, to, Anim.Ms(ms)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+
+    // ── Material ──────────────────────────────────────────────
+
+    private void ApplyMaterial()
+    {
+        var theme = Theme;
+        var tint = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
+        Color At(double opacity) => Color.FromArgb((byte)Math.Round(opacity * 255), tint.R, tint.G, tint.B);
+        if (_glass is not null && theme.Material == "solid") { _glass.Dispose(); _glass = null; }
+        else if (_glass is null && theme.Material != "solid" && _hwnd != IntPtr.Zero) _glass = DockGlass.Create();
+        _glass?.Tint(At(theme.DockGlassOpacity));
+        _plate.Fill = _glass is null ? At(theme.DockOpacity) : null;
+        _plate.InvalidateVisual();
+        SyncGlass();
+    }
+
+    /// <summary>The glass goes where the plate is drawn: after placing, growing along the bar or sliding away.</summary>
+    private void SyncGlass()
+    {
+        if (_glass is null || _hwnd == IntPtr.Zero || _plate.ActualWidth == 0 || !Native.GetWindowRect(_hwnd, out var w)) return;
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var shape = _plate.TransformToAncestor(this).TransformBounds(_plate.Shape);
+        shape.Scale(dpi, dpi);
+        _glass.Place(_hwnd, w.Left, w.Top, w.Width, w.Height, shape, _plate.Corner * dpi);
+        _glass.Show(IsVisible); // here too: the window is already visible by the time it has a handle
+    }
+
+    // ── Cells ─────────────────────────────────────────────────
+
+    /// <summary>The next cell starts another zone: a thin line goes before it.</summary>
+    private bool _divide;
+
+    private void DivideZones()
+    {
+        if (!_divide) return;
+        _divide = false;
+        // At the start, or right after a separator of the user's, there is nothing to tell apart.
+        if (_cells.Count == 0 || _cells[^1].Entry?.Kind == DockKind.Separator) return;
+        var cell = new Cell { View = null!, Key = $"zone{_cells.Count(c => c.Key.StartsWith("zone", StringComparison.Ordinal))}" };
+        var box = new Border { Child = Line(), Background = Brushes.Transparent, Focusable = false };
+        Fit(cell, box, 9);
+    }
+
+    private Rectangle Line()
+    {
+        var line = new Rectangle
+        {
+            Width = Vertical ? IconSize * 0.6 : 1, Height = Vertical ? 1 : IconSize * 0.6, Opacity = 0.45,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, SnapsToDevicePixels = true,
+        };
+        line.SetResourceReference(Shape.FillProperty, "TextTertiaryBrush");
+        return line;
+    }
+
+    /// <summary>Puts an element in the row as that cell, this long along the bar.</summary>
+    private void Fit(Cell cell, FrameworkElement view, double along)
+    {
+        view.Width = Vertical ? IconSize : along;
+        view.Height = Vertical ? along : IconSize;
+        view.Margin = Vertical ? new Thickness(0, Settings.Spacing / 2, 0, Settings.Spacing / 2) : new Thickness(Settings.Spacing / 2, 0, Settings.Spacing / 2, 0);
+        view.RenderTransformOrigin = Settings.Edge switch { "top" => new Point(0.5, 0), "left" => new Point(0, 0.5), "right" => new Point(1, 0.5), _ => new Point(0.5, 1) };
+        view.RenderTransform = new TransformGroup { Children = { cell.Scale, cell.Shift } };
+        cell.View = view;
+        cell.Extent = along;
+        _cells.Add(cell);
+        _row.Children.Add(view);
+    }
+
+    /// <summary>A cell that can be pressed: the lit tile, the art over it, and its place in the row.</summary>
+    private Button NewCell(Cell cell, double along, FrameworkElement art)
+    {
+        DivideZones();
+        var text = ((SolidColorBrush)Application.Current.Resources["TextBrush"]).Color;
+        cell.Tile = new Border
+        {
+            // A little past the cell, so it shows around icons that fill it.
+            CornerRadius = new CornerRadius(TileCorner), Margin = new Thickness(-2), BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.FromArgb(48, text.R, text.G, text.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(36, text.R, text.G, text.B)),
+            Opacity = 0, Visibility = Visibility.Collapsed, IsHitTestVisible = false,
+        };
+        art.RenderTransformOrigin = new Point(0.5, 0.5);
+        art.RenderTransform = cell.Art;
+        var face = new Grid { Background = Brushes.Transparent };
+        face.Children.Add(cell.Tile);
+        face.Children.Add(art);
         var b = new Button
         {
             Template = GallerySheet.BareButton(),
-            Width = Vertical ? IconSize : width,
-            Height = Vertical ? (width == IconSize ? IconSize : width) : IconSize,
-            Margin = Vertical ? new Thickness(0, Settings.Spacing / 2, 0, Settings.Spacing / 2) : new Thickness(Settings.Spacing / 2, 0, Settings.Spacing / 2, 0),
+            Content = face,
             Background = Brushes.Transparent,
-            RenderTransformOrigin = Settings.Edge switch { "top" => new Point(0.5, 0), "left" => new Point(0, 0.5), "right" => new Point(1, 0.5), _ => new Point(0.5, 1) },
-            RenderTransform = new TransformGroup { Children = { cell.Scale, cell.Shift } },
             // Ring only for the keyboard, like every other control (Styles/Controls.xaml).
             FocusVisualStyle = (Style)Application.Current.Resources["FocusRing"],
             Cursor = Cursors.Hand,
@@ -217,51 +360,78 @@ internal sealed class DockWindow : Window
         AutomationProperties.SetName(b, cell.Name);
         if (cell.Windows.Count > 0)
             AutomationProperties.SetItemStatus(b, cell.Windows.Count == 1 ? Loc.T("1 ventana abierta") : Loc.T("{0} ventanas abiertas", cell.Windows.Count));
-        b.MouseEnter += (_, _) => _manager.ShowPreview(this, b, cell.Name, cell.Windows);
-        cell.Extent = Vertical ? b.Height : b.Width;
-        if (cell.Entry is not null)
-        {
-            b.PreviewMouseLeftButtonDown += (_, e) => _dragStart = e.GetPosition(this);
-            b.PreviewMouseMove += (_, e) => DragMove(cell, e);
-            b.PreviewMouseLeftButtonUp += (_, e) => { if (_dragging is not null) { e.Handled = true; DropAt(e.GetPosition(this)); } _dragStart = null; };
-        }
-        _cells.Add(cell);
-        _row.Children.Add(b);
+        b.MouseEnter += (_, _) => { Light(cell); _manager.ShowPreview(this, b, cell.Hint?.Invoke() is { Length: > 0 } hint ? hint : cell.Name, cell.Windows); };
+        b.MouseLeave += (_, _) => { cell.Pressed = false; Light(cell); Size(cell); };
+        b.PreviewMouseLeftButtonDown += (_, _) => { cell.Pressed = true; Size(cell); };
+        b.PreviewMouseLeftButtonUp += (_, _) => { cell.Pressed = false; Size(cell); };
+        if (cell.Entry is not null) Draggable(cell, b);
+        Fit(cell, b, along);
         return b;
+    }
+
+    private void Draggable(Cell cell, FrameworkElement view)
+    {
+        view.PreviewMouseLeftButtonDown += (_, e) => _dragStart = e.GetPosition(this);
+        view.PreviewMouseMove += (_, e) => DragMove(cell, e);
+        view.PreviewMouseLeftButtonUp += (_, e) => { if (_dragging is not null) { e.Handled = true; DropAt(e.GetPosition(this)); } _dragStart = null; };
+    }
+
+    /// <summary>The tile: full under the pointer, fainter for the app in front, none otherwise.</summary>
+    private void Light(Cell c, bool? under = null)
+    {
+        if (c.Tile is not { } tile) return;
+        // Magnified icons stand out by size; a tile under each passing icon would flicker.
+        var hover = (under ?? c.View.IsMouseOver) && Settings.HoverEffect != "magnify" && _dragging is null;
+        var to = hover ? 1 : c.Front ? 0.75 : 0.0;
+        if (to > 0) tile.Visibility = Visibility.Visible;
+        Anim.Fade(tile, to, 120, () => { if (tile.Opacity == 0) tile.Visibility = Visibility.Collapsed; });
+    }
+
+    /// <summary>The icon sinks while pressed and grows under the pointer.</summary>
+    private void Size(Cell c)
+    {
+        var to = Anim.Reduced ? 1 : c.Pressed ? 0.88 : c == _grown ? 1.12 : 1;
+        var a = new DoubleAnimation(to, Anim.Ms(c.Pressed ? 80 : 180)) { EasingFunction = to > 1 ? Anim.Spring : Anim.Ease };
+        c.Art.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        c.Art.BeginAnimation(ScaleTransform.ScaleYProperty, a);
     }
 
     private void AddApp(DockEntry? entry, List<OpenWindow> windows)
     {
         var path = entry?.Target ?? windows.FirstOrDefault()?.Path;
         var aumid = entry?.Aumid ?? windows.FirstOrDefault()?.Aumid;
-        var cell = new Cell { View = null!, Entry = entry, Windows = windows, Name = entry is { Name.Length: > 0 } ? Loc.T(entry.Name) : _manager.NameOf(path, aumid) };
-        var image = new Image { Width = IconSize, Height = IconSize };
+        var cell = new Cell
+        {
+            View = null!, Entry = entry, Windows = windows, Key = entry is null ? "run:" + windows[0].Key : entry.Id,
+            Name = entry is { Name.Length: > 0 } ? Loc.T(entry.Name) : _manager.NameOf(path, aumid),
+        };
+        var image = new Image { Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         // The packaged app's icon first, then the exe's; a plain glyph when the shell gives neither.
         var sources = new[] { aumid is null ? null : $"shell:AppsFolder\\{aumid}", entry?.Target, path }
             .Where(x => !string.IsNullOrEmpty(x)).Distinct().Cast<string>().ToList();
         var px = (int)Math.Ceiling(IconSize * Math.Max(1.2, Settings.Magnification) * Monitor.Scale);
-        var fallback = Ui.Glyph(Glyphs.Apps, IconSize * 0.5, "TextSecondaryBrush");
-        fallback.HorizontalAlignment = HorizontalAlignment.Center;
-        fallback.VerticalAlignment = VerticalAlignment.Center;
-        _ = SetIcon(image, fallback, sources, px);
+        var art = new Canvas { Width = IconSize, Height = IconSize };
+        art.Children.Add(image);
+        _ = SetIcon(art, image, sources, px);
 
-        cell.Dot = new Border
+        // Under the icon, between its tile and the bar's rim.
+        cell.Dot = Mark();
+        cell.Dot2 = Mark();
+        cell.Dot2.Margin = Vertical ? new Thickness(0, 3, 0, 0) : new Thickness(3, 0, 0, 0);
+        cell.Dot2.Visibility = windows.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        var marks = new StackPanel
         {
-            Width = 5, Height = 5, Opacity = 0.9, CornerRadius = new CornerRadius(2.5),
+            Orientation = Vertical ? Orientation.Vertical : Orientation.Horizontal, IsHitTestVisible = false,
             HorizontalAlignment = Settings.Edge switch { "left" => HorizontalAlignment.Left, "right" => HorizontalAlignment.Right, _ => HorizontalAlignment.Center },
             VerticalAlignment = Settings.Edge switch { "top" => VerticalAlignment.Top, "left" or "right" => VerticalAlignment.Center, _ => VerticalAlignment.Bottom },
-            // Inside the bar's 6 px padding, under the icon, clear of the rim.
-            Margin = Settings.Edge switch { "top" => new Thickness(0, -4.5, 0, 0), "left" => new Thickness(-4.5, 0, 0, 0), "right" => new Thickness(0, 0, -4.5, 0), _ => new Thickness(0, 0, 0, -4.5) },
-            Visibility = windows.Count > 0 ? Visibility.Visible : Visibility.Hidden,
+            Margin = Settings.Edge switch { "top" => new Thickness(0, -6, 0, 0), "left" => new Thickness(-6, 0, 0, 0), "right" => new Thickness(0, 0, -6, 0), _ => new Thickness(0, 0, 0, -6) },
+            Visibility = windows.Count > 0 ? Visibility.Visible : Visibility.Collapsed,
         };
-        cell.Dot.SetResourceReference(Border.BackgroundProperty, "TextBrush");
-        var grid = new Grid();
-        grid.Children.Add(image);
-        grid.Children.Add(cell.Dot);
-        var b = NewCell(cell, IconSize);
-        b.Content = grid;
-        cell.View = b;
+        marks.Children.Add(cell.Dot);
+        marks.Children.Add(cell.Dot2);
+        var b = NewCell(cell, IconSize, art);
+        ((Grid)b.Content).Children.Add(marks);
         b.Click += (_, _) => { if (!Dragged()) Activate(cell); };
         b.MouseUp += (_, e) => { if (e.ChangedButton == MouseButton.Middle) Launch(cell); };
         b.AllowDrop = true;
@@ -269,22 +439,28 @@ internal sealed class DockWindow : Window
         b.ContextMenu = AppMenu(cell);
     }
 
+    private static Border Mark()
+    {
+        var m = new Border { Width = 4, Height = 4, CornerRadius = new CornerRadius(2) };
+        m.SetResourceReference(Border.BackgroundProperty, "TextBrush");
+        return m;
+    }
+
     private void AddWidget(DockEntry entry)
     {
         if (WidgetRegistry.Find(entry.Widget!) is not { } factory || factory is not IWidgetSurfaces surfaces || _manager.HostFor(Monitor) is not { } host) return;
         var d = factory.Descriptor;
-        var cell = new Cell { View = null!, Entry = entry, Name = d.Name };
+        var cell = new Cell { View = null!, Entry = entry, Name = d.Name, Key = entry.Id };
         var context = new WidgetContext(entry.AsPanel, _s, host) { Surface = WidgetSurface.Dock };
         _contexts.Add(context);
         FrameworkElement mini;
         try { mini = surfaces.CreateMini(context); }
         catch (Exception ex) { Log.Warn($"Dock: no se pudo crear {d.Id}", ex); return; }
-        var b = NewCell(cell, IconSize * Math.Clamp(d.DockSlots, 1, 4));
-        var face = new Border { CornerRadius = new CornerRadius(IconSize / 4), Child = mini };
-        face.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-        b.Content = face;
+        // One label over the cell, not two: the mini view's tooltip is shown there instead.
+        ToolTipService.SetIsEnabled(mini, false);
+        cell.Hint = () => mini.ToolTip as string;
+        var b = NewCell(cell, IconSize * Math.Clamp(d.DockSlots, 1, 4), mini);
         b.Tag = mini;
-        cell.View = b;
         b.Click += (_, _) => { if (!Dragged()) TogglePopover(b, entry, factory, host); };
         var menu = Menu();
         menu.Items.Add(Ui.Item(Loc.T("Quitar del Dock"), Glyphs.Delete, () => Remove(entry)));
@@ -293,14 +469,11 @@ internal sealed class DockWindow : Window
 
     private void AddSeparator(DockEntry entry)
     {
-        var cell = new Cell { View = null!, Entry = entry, Name = Loc.T("Separador") };
-        var line = new Rectangle { Width = Vertical ? IconSize * 0.7 : 1, Height = Vertical ? 1 : IconSize * 0.7, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        line.SetResourceReference(Shape.FillProperty, "TextTertiaryBrush");
-        var b = NewCell(cell, 9);
-        if (Vertical) b.Height = 9;
-        b.Content = line;
-        b.Focusable = false;
-        cell.View = b;
+        _divide = false;
+        var cell = new Cell { View = null!, Entry = entry, Name = Loc.T("Separador"), Key = entry.Id };
+        var b = new Border { Child = Line(), Background = Brushes.Transparent, Focusable = false };
+        Draggable(cell, b);
+        Fit(cell, b, 9);
         var menu = Menu();
         menu.Items.Add(Ui.Item(Loc.T("Quitar el separador"), Glyphs.Delete, () => Remove(entry)));
         b.ContextMenu = menu;
@@ -308,14 +481,11 @@ internal sealed class DockWindow : Window
 
     private void AddSearch(DockEntry? entry)
     {
-        var cell = new Cell { View = null!, Entry = entry, Name = Loc.T("Buscar") };
-        var face = new Border { CornerRadius = new CornerRadius(IconSize / 4), Child = Ui.Glyph(Glyphs.Search, IconSize * 0.42, "TextBrush") };
-        ((TextBlock)face.Child).HorizontalAlignment = HorizontalAlignment.Center;
-        ((TextBlock)face.Child).VerticalAlignment = VerticalAlignment.Center;
-        face.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-        var b = NewCell(cell, IconSize);
-        b.Content = face;
-        cell.View = b;
+        var cell = new Cell { View = null!, Entry = entry, Name = Loc.T("Buscar"), Key = "search" };
+        var glyph = Ui.Glyph(Glyphs.Search, IconSize * 0.42, "TextBrush");
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        var b = NewCell(cell, IconSize, glyph);
         b.Click += (_, _) => { if (!Dragged()) ((App)Application.Current).OpenSearch(); };
         if (entry is not null)
         {
@@ -325,11 +495,59 @@ internal sealed class DockWindow : Window
         }
     }
 
-    private static async Task SetIcon(Image image, TextBlock fallback, List<string> sources, int px)
+    /// <summary>Every icon at the same visual size and centred on what it draws (IconFit).</summary>
+    private async Task SetIcon(Canvas art, Image image, List<string> sources, int px)
     {
         foreach (var source in sources)
-            if (await ShellIcons.GetAsync(source, px) is { } icon) { image.Source = icon; return; }
-        if (image.Parent is Grid g) g.Children.Insert(0, fallback);
+            if (await Crisp(source, px) is var (icon, fit))
+            {
+                image.Source = icon;
+                image.Width = image.Height = IconSize * fit.Scale;
+                Canvas.SetLeft(image, IconSize / 2 - image.Width * fit.CenterX);
+                Canvas.SetTop(image, IconSize / 2 - image.Height * fit.CenterY);
+                return;
+            }
+        var fallback = Ui.Glyph(Glyphs.Apps, IconSize * 0.5, "TextSecondaryBrush");
+        fallback.Width = IconSize;
+        fallback.TextAlignment = TextAlignment.Center;
+        Canvas.SetTop(fallback, IconSize * 0.25);
+        art.Children.Add(fallback);
+    }
+
+    private static readonly Dictionary<(string, int), (BitmapSource Icon, IconFit Fit)> Icons = [];
+
+    /// <summary>
+    /// The app's large icon reduced once to the size it is drawn at: at small sizes the shell gives
+    /// jagged edges. Cached for every Dock (a rebuild must not make the icons blink).
+    /// </summary>
+    private static async Task<(BitmapSource Icon, IconFit Fit)?> Crisp(string source, int cell)
+    {
+        if (Icons.TryGetValue((source, cell), out var known)) return known;
+        if (await ShellIcons.ReadAsync(source, 256) is not BitmapSource icon) return null;
+        var fit = Measure(icon);
+        // An app without a large icon comes as a small one in the middle of an empty square.
+        if (fit.Scale > 1.6 && await ShellIcons.GetAsync(source, cell) is BitmapSource small) (icon, fit) = (small, Measure(small));
+        var side = (int)Math.Ceiling(cell * fit.Scale);
+        if (icon.PixelWidth > side)
+        {
+            var visual = new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+            using (var dc = visual.RenderOpen()) dc.DrawImage(icon, new Rect(0, 0, side, side));
+            var reduced = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
+            reduced.Render(visual);
+            reduced.Freeze();
+            icon = reduced;
+        }
+        return Icons[(source, cell)] = (icon, fit);
+    }
+
+    private static IconFit Measure(BitmapSource icon)
+    {
+        // ShellIcons gives Pbgra32.
+        var stride = icon.PixelWidth * 4;
+        var pixels = new byte[stride * icon.PixelHeight];
+        icon.CopyPixels(pixels, stride, 0);
+        return IconFit.Measure(pixels, icon.PixelWidth, icon.PixelHeight, stride);
     }
 
     private static void DisposeWidget(FrameworkElement view)
@@ -484,6 +702,9 @@ internal sealed class DockWindow : Window
             _dragging = cell;
             _manager.HidePreview();
             Hover(null);
+            cell.Pressed = false;
+            Size(cell);
+            Light(cell);
             cell.View.CaptureMouse();
             Panel.SetZIndex(cell.View, 1);
             cell.Shift.BeginAnimation(TranslateTransform.XProperty, null);
@@ -578,9 +799,10 @@ internal sealed class DockWindow : Window
         if (effect == "grow")
         {
             if (under == _grown) return;
-            if (_grown is not null) Grow(_grown, 1);
-            if (under is not null) Grow(under, 1.2);
+            var was = _grown;
             _grown = under;
+            if (was is not null) Size(was);
+            if (under is not null) Size(under);
             return;
         }
         // magnify: cosine falloff over two icons; neighbours slide apart and the glass widens so the grown icons have room.
@@ -601,7 +823,6 @@ internal sealed class DockWindow : Window
         }
         var total = extra.Sum();
         var half = Math.Min(total / 2, _spread);
-        var plate = Vertical ? new Thickness(0, -half, 0, -half) : new Thickness(-half, 0, -half, 0);
         var settle = at is null && !Anim.Reduced; // back to rest smoothly instead of a jump
         var before = 0.0;
         var shiftProp = Vertical ? TranslateTransform.YProperty : TranslateTransform.XProperty;
@@ -627,8 +848,8 @@ internal sealed class DockWindow : Window
             c.Scale.ScaleX = c.Scale.ScaleY = scales[i];
             if (Vertical) c.Shift.Y = shift; else c.Shift.X = shift;
         }
-        if (settle) _plate.BeginAnimation(MarginProperty, new ThicknessAnimation(plate, Anim.Ms(160)) { EasingFunction = Anim.Ease });
-        else { _plate.BeginAnimation(MarginProperty, null); _plate.Margin = plate; }
+        if (settle) _plate.BeginAnimation(DockPlate.GrowProperty, new DoubleAnimation(0, Anim.Ms(160)) { EasingFunction = Anim.Ease });
+        else { _plate.BeginAnimation(DockPlate.GrowProperty, null); _plate.Grow = half; }
     }
 
     /// <summary>The cell's centre along the bar where layout put it, before any grow or shift.</summary>
@@ -636,13 +857,6 @@ internal sealed class DockWindow : Window
     {
         var slot = LayoutInformation.GetLayoutSlot(c.View);
         return Vertical ? slot.Top + slot.Height / 2 : slot.Left + slot.Width / 2;
-    }
-
-    private static void Grow(Cell c, double to)
-    {
-        var a = new DoubleAnimation(to, Anim.Ms(120)) { EasingFunction = Anim.Ease };
-        c.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
-        c.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
     }
 
     /// <summary>--snapshot: the Dock as a PNG, optionally with the pointer over one cell (no real mouse).</summary>
@@ -659,6 +873,7 @@ internal sealed class DockWindow : Window
             _lastHover = 0;
             var slot = LayoutInformation.GetLayoutSlot(_cells[h].View);
             Hover(new Point(slot.Left + slot.Width / 2, slot.Top + slot.Height / 2), _cells[h]);
+            Light(_cells[h], under: true);
         }
         host.UpdateLayout();
         var scale = Monitor.Scale;
@@ -667,7 +882,7 @@ internal sealed class DockWindow : Window
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
         using (var file = File.Create(path)) png.Save(file);
-        if (hoverCell is not null) { _lastHover = 0; Hover(null, _cells[0]); }
+        if (hoverCell is { } over && over < _cells.Count) { _lastHover = 0; Hover(null, _cells[0]); Light(_cells[over], under: false); }
         host.Child = null;
         Content = root;
     }
@@ -705,6 +920,9 @@ internal sealed class DockWindow : Window
         {
             PlacementTarget = anchor,
             Placement = Settings.Edge switch { "top" => PlacementMode.Bottom, "left" => PlacementMode.Right, "right" => PlacementMode.Left, _ => PlacementMode.Top },
+            // Clear of the bar's edge; the popover's own margin does the rest.
+            VerticalOffset = Settings.Edge switch { "top" => Pad, "left" or "right" => 0, _ => -Pad },
+            HorizontalOffset = Settings.Edge switch { "left" => Pad, "right" => -Pad, _ => 0 },
             AllowsTransparency = true,
             StaysOpen = false,
             Child = glass,
@@ -746,6 +964,7 @@ internal sealed class DockWindow : Window
         };
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         _strip?.Place(Settings.Edge, area, x, y, w, h);
+        SyncGlass();
     }
 
     /// <summary>The window's rectangle in physical pixels.</summary>
@@ -879,8 +1098,8 @@ internal sealed class DockWindow : Window
 
     // ── Attention ─────────────────────────────────────────────
 
-    /// <summary>The marks under the icons: a dot when an app is open, a longer accent bar for the one in front,
-    /// and a blinking accent dot when it asks for attention.</summary>
+    /// <summary>The marks under the icons: a dot when an app is open (two with several windows), a longer accent
+    /// bar and a lit tile for the one in front, and a blinking accent dot when it asks for attention.</summary>
     public void UpdateFlash()
     {
         var flashing = _manager.Flashing;
@@ -891,11 +1110,13 @@ internal sealed class DockWindow : Window
             var dot = c.Dot!;
             var on = c.Windows.Any(w => flashing.Contains((IntPtr)w.Handle));
             var front = !on && c.Windows.Any(w => w.Handle == active.ToInt64());
+            if (front != c.Front) { c.Front = front; Light(c); }
             dot.Tag = on;
             dot.SetResourceReference(Border.BackgroundProperty, on || front ? "AccentBrush" : "TextBrush");
-            if (!on) dot.Opacity = front ? 1 : 0.9;
-            var length = on ? 7 : front ? 16 : 5;
-            var thick = on ? 7 : 5;
+            if (!on) dot.Opacity = front ? 1 : 0.7;
+            c.Dot2!.Opacity = 0.7;
+            var length = on ? 6 : front ? 14 : 4;
+            var thick = on ? 6 : 4;
             dot.CornerRadius = new CornerRadius(thick / 2.0);
             Resize(dot, Vertical ? thick : length, Vertical ? length : thick);
             any |= on;
@@ -920,6 +1141,8 @@ internal sealed class DockWindow : Window
         foreach (var c in _cells) DisposeWidget(c.View);
         RemoveAppBar();
         _strip?.Close();
+        _glass?.Dispose();
+        _glass = null;
     }
 
     /// <summary>A 2 px strip at the edge that brings the hidden Dock back (no mouse polling).</summary>

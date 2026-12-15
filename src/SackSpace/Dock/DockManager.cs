@@ -224,18 +224,17 @@ internal sealed class DockManager : IDisposable
 
     public bool PreviewHovered => _preview is { IsVisible: true, IsMouseOver: true };
 
-    /// <summary>After 400 ms over an icon: its name, and live thumbnails of its windows.</summary>
+    /// <summary>Over an icon: its name at once, and after 400 ms live thumbnails of its windows.</summary>
     public void ShowPreview(DockWindow dock, FrameworkElement anchor, string name, IReadOnlyList<OpenWindow> windows)
     {
         _previewHide.Stop();
-        _pendingPreview = () =>
-        {
-            if (!anchor.IsMouseOver) return;
-            _preview ??= new PreviewWindow(this);
-            _preview.Show(dock, anchor, name, windows, Settings.Edge);
-        };
-        if (_preview is { IsVisible: true }) { _pendingPreview(); return; }
-        Restart(_previewDelay);
+        _preview ??= new PreviewWindow(this);
+        _pendingPreview = windows.Count == 0 ? null : () => { if (anchor.IsMouseOver) _preview.Show(dock, anchor, name, windows, Settings.Edge); };
+        // Already looking at windows: the next icon shows its own without waiting.
+        if (_preview.ShowsWindows && _pendingPreview is { } now) { now(); return; }
+        _preview.Show(dock, anchor, name, [], Settings.Edge);
+        _previewDelay.Stop();
+        if (_pendingPreview is not null) _previewDelay.Start();
     }
 
     public void HidePreviewSoon()
@@ -330,14 +329,20 @@ internal sealed class DockManager : IDisposable
     }
 }
 
-/// <summary>The name over an icon and live DWM thumbnails of its windows; a click brings that window.</summary>
+/// <summary>The name over an icon, or a card per window with its title, a live DWM thumbnail and a close button; a click brings that window.</summary>
 internal sealed class PreviewWindow : Window
 {
-    private const double Thumb = 200;
+    private const double ThumbWidth = 208, ThumbHeight = 124;
+    /// <summary>Around the plate, for its shadow.</summary>
+    private const double Around = 14;
+    /// <summary>From the icon's cell to the plate: past the bar's edge and some air.</summary>
+    private const double Gap = 18;
     private readonly DockManager _manager;
-    private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _name;
+    private readonly StackPanel _row = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(6) };
+    private readonly TextBlock _name = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(13, 6, 13, 7), MaxWidth = 360, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly DockPlate _plate = new();
     private readonly List<(IntPtr Thumb, FrameworkElement Slot)> _thumbs = [];
+    private DockGlass? _glass;
     private IntPtr _hwnd;
 
     public PreviewWindow(DockManager manager)
@@ -351,60 +356,118 @@ internal sealed class PreviewWindow : Window
         Topmost = true;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
-        _name = Ui.Text("", "Title");
-        _name.Margin = new Thickness(2, 0, 2, 0);
-        var stack = new StackPanel();
-        stack.Children.Add(_name);
-        stack.Children.Add(_row);
-        var glass = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 8, 10, 8), BorderThickness = new Thickness(1), Child = stack, Margin = new Thickness(6) };
-        var tint = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
-        glass.Background = new SolidColorBrush(Color.FromArgb(250, tint.R, tint.G, tint.B));
-        glass.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
-        Content = glass;
+        _name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        var frame = new Grid { Margin = new Thickness(Around) };
+        frame.Children.Add(_plate);
+        frame.Children.Add(_name);
+        frame.Children.Add(_row);
+        Content = frame;
         SourceInitialized += (_, _) =>
         {
             _hwnd = new WindowInteropHelper(this).Handle;
             var ex = (long)Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE);
             Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, (IntPtr)(ex | Native.WS_EX_TOOLWINDOW | DockNative.WS_EX_NOACTIVATE));
         };
+        IsVisibleChanged += (_, _) => _glass?.Show(IsVisible);
+        Closed += (_, _) => { _glass?.Dispose(); _glass = null; };
         MouseLeave += (_, _) => _manager.HidePreviewSoon();
         LayoutUpdated += (_, _) => PlaceThumbs();
     }
 
+    public bool ShowsWindows => IsVisible && _thumbs.Count > 0;
+
+    /// <summary>With no windows, only the name.</summary>
     public void Show(DockWindow dock, FrameworkElement anchor, string name, IReadOnlyList<OpenWindow> windows, string edge)
     {
-        Clear();
+        DropThumbs();
         _name.Text = name;
-        _row.Margin = windows.Count > 0 ? new Thickness(0, 8, 0, 0) : new Thickness(0);
-        foreach (var w in windows.Take(6))
-        {
-            var slot = new Border { Width = Thumb, Height = Thumb * 0.62, Margin = new Thickness(4, 0, 4, 0), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = w.Title };
-            var h = (IntPtr)w.Handle;
-            slot.MouseLeftButtonUp += (_, _) => { _manager.HidePreview(); DockWindow.Bring(h); };
-            _row.Children.Add(slot);
-            _thumbs.Add((IntPtr.Zero, slot));
-        }
+        _name.Visibility = windows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _row.Visibility = windows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var w in windows.Take(6)) _row.Children.Add(Card(w));
         base.Show();
         for (var i = 0; i < _thumbs.Count; i++)
-            if (DockNative.DwmRegisterThumbnail(_hwnd, (IntPtr)windows[i].Handle, out var t) == 0) _thumbs[i] = (t, _thumbs[i].Slot);
+            if (!Native.IsIconic((IntPtr)windows[i].Handle) && DockNative.DwmRegisterThumbnail(_hwnd, (IntPtr)windows[i].Handle, out var t) == 0) _thumbs[i] = (t, _thumbs[i].Slot);
+
+        var theme = dock.Theme;
+        if (theme.Material != "solid") _glass ??= DockGlass.Create();
+        else { _glass?.Dispose(); _glass = null; }
+        _plate.Corner = windows.Count == 0 ? 14 : 18;
+        var tint = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
+        Color At(double opacity) => Color.FromArgb((byte)Math.Round(opacity * 255), tint.R, tint.G, tint.B);
+        _plate.Fill = _glass is null ? At(theme.Material == "solid" ? 1 : 0.98) : null;
+        // Titles are small: a little denser than the Dock itself.
+        _glass?.Tint(At(Math.Min(1, theme.DockGlassOpacity + 0.08)));
+        _plate.InvalidateVisual();
+
         UpdateLayout();
-        Place(anchor, edge);
+        Place(dock, anchor, edge);
         PlaceThumbs();
+        _glass?.Show(true);
     }
 
-    private void Place(FrameworkElement anchor, string edge)
+    private FrameworkElement Card(OpenWindow w)
+    {
+        var h = (IntPtr)w.Handle;
+        var slot = new Border { Width = ThumbWidth, Height = ThumbHeight, Margin = new Thickness(0, 6, 0, 0) };
+        if (Native.IsIconic(h))
+        {
+            // A minimized window has no picture to show: its icon instead.
+            var icon = new Image { Width = 48, Height = 48, Opacity = 0.9, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            slot.Child = icon;
+            _ = Load(icon, w.Aumid is { } id ? $"shell:AppsFolder\\{id}" : null, w.Path);
+        }
+        var title = new TextBlock { Text = w.Title, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        var close = Ui.IconButton(Glyphs.Close, "Cerrar la ventana", () =>
+        {
+            DockNative.PostMessage(h, DockNative.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            _manager.HidePreview();
+        }, 24);
+        close.FontSize = 10;
+        close.Opacity = 0;
+        var head = new DockPanel { Width = ThumbWidth, Height = 24 };
+        DockPanel.SetDock(close, System.Windows.Controls.Dock.Right);
+        head.Children.Add(close);
+        head.Children.Add(title);
+        var body = new StackPanel();
+        body.Children.Add(head);
+        body.Children.Add(slot);
+        var card = new Border { Child = body, Padding = new Thickness(8, 6, 8, 8), CornerRadius = new CornerRadius(12), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
+        card.MouseEnter += (_, _) => { card.SetResourceReference(Border.BackgroundProperty, "PressedBrush"); close.Opacity = 1; };
+        card.MouseLeave += (_, _) => { card.Background = Brushes.Transparent; close.Opacity = 0; };
+        card.MouseLeftButtonUp += (_, _) => { _manager.HidePreview(); DockWindow.Bring(h); };
+        System.Windows.Automation.AutomationProperties.SetName(card, w.Title);
+        _thumbs.Add((IntPtr.Zero, slot));
+        return card;
+    }
+
+    private static async Task Load(Image image, params string?[] sources)
+    {
+        foreach (var s in sources.Where(s => s is not null))
+            if (await ShellIcons.GetAsync(s!, 96) is { } icon) { image.Source = icon; return; }
+    }
+
+    private void Place(DockWindow dock, FrameworkElement anchor, string edge)
     {
         var a = anchor.PointToScreen(new Point(0, 0));
         var dpi = VisualTreeHelper.GetDpi(anchor).DpiScaleX;
         double aw = anchor.ActualWidth * dpi, ah = anchor.ActualHeight * dpi, w = ActualWidth * VisualTreeHelper.GetDpi(this).DpiScaleX, h = ActualHeight * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var off = (Gap - Around) * dpi;
         var (x, y) = edge switch
         {
-            "top" => (a.X + aw / 2 - w / 2, a.Y + ah + 4),
-            "left" => (a.X + aw + 4, a.Y + ah / 2 - h / 2),
-            "right" => (a.X - w - 4, a.Y + ah / 2 - h / 2),
-            _ => (a.X + aw / 2 - w / 2, a.Y - h - 4),
+            "top" => (a.X + aw / 2 - w / 2, a.Y + ah + off),
+            "left" => (a.X + aw + off, a.Y + ah / 2 - h / 2),
+            "right" => (a.X - w - off, a.Y + ah / 2 - h / 2),
+            _ => (a.X + aw / 2 - w / 2, a.Y - h - off),
         };
+        // Six windows at the end of the bar would run off the screen.
+        var m = dock.Monitor.Bounds;
+        x = Math.Max(m.Left, Math.Min(x, m.Right - w));
+        y = Math.Max(m.Top, Math.Min(y, m.Bottom - h));
         Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, (int)x, (int)y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        var own = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        _glass?.Place(_hwnd, (int)x, (int)y, (int)Math.Ceiling(w), (int)Math.Ceiling(h),
+            new Rect(Around * own, Around * own, _plate.ActualWidth * own, _plate.ActualHeight * own), _plate.Corner * own);
     }
 
     private void PlaceThumbs()
@@ -431,9 +494,14 @@ internal sealed class PreviewWindow : Window
 
     public void Clear()
     {
+        DropThumbs();
+        if (IsVisible) Hide();
+    }
+
+    private void DropThumbs()
+    {
         foreach (var (t, _) in _thumbs) if (t != IntPtr.Zero) DockNative.DwmUnregisterThumbnail(t);
         _thumbs.Clear();
         _row.Children.Clear();
-        if (IsVisible) Hide();
     }
 }

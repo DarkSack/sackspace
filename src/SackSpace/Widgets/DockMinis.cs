@@ -19,15 +19,15 @@ public static class DockMinis
     /// <summary>Two lines scaled to fit the cell: a big one and a small one under it.</summary>
     private static (Viewbox Box, TextBlock Big, TextBlock Small) TwoLines()
     {
-        var big = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+        var big = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
         big.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         big.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         var small = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center };
         small.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
-        var stack = new StackPanel { Width = 56 };
+        var stack = new StackPanel { MinWidth = 46 };
         stack.Children.Add(big);
         stack.Children.Add(small);
-        return (new Viewbox { Child = stack, Margin = new Thickness(4), Stretch = Stretch.Uniform }, big, small);
+        return (new Viewbox { Child = stack, Margin = new Thickness(1), Stretch = Stretch.Uniform }, big, small);
     }
 
     /// <summary>Two lines read every interval while the Dock is visible: (big, small, tooltip).</summary>
@@ -121,7 +121,7 @@ public static class DockMinis
             (_value, _label) = (big, small);
             _label.Text = Loc.T("CPU");
             _bar.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
-            var track = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 6, 4), Height = 3 };
+            var track = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 8, -1), Height = 3 };
             var bg = new Border { CornerRadius = new CornerRadius(1.5) };
             bg.SetResourceReference(Border.BackgroundProperty, "TrackBrush");
             track.Children.Add(bg);
@@ -140,7 +140,7 @@ public static class DockMinis
         private void Show(SystemSample s)
         {
             _value.Text = $"{s.Cpu * 100:0}%";
-            _bar.Width = Math.Max(0, ActualWidth - 12) * Math.Clamp(s.Cpu, 0, 1);
+            _bar.Width = Math.Max(0, ActualWidth - 16) * Math.Clamp(s.Cpu, 0, 1);
             ToolTip = string.Format(Ui.Culture, Loc.T("Procesador {0:0} % · Memoria {1:0} %"), s.Cpu * 100, s.Ram * 100);
         }
 
