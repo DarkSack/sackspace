@@ -23,7 +23,14 @@ public sealed class TwitchWidget : DockPanel, IDisposable
     private readonly StackPanel _body = new();
     private readonly CancellationTokenSource _cts = new();
     private TwitchChannel? _last;
-    private bool _busy;
+    private bool _busy, _signingIn;
+
+    // Built once and kept while the numbers above change, so a refresh never takes what is being typed.
+    private readonly StackPanel _numbers = new();
+    private StackPanel? _form;
+    private TextBox _title = null!, _category = null!;
+    // What Twitch had when each box was filled: a different text is the user's.
+    private string _titleShown = "", _categoryShown = "";
 
     public TwitchWidget(WidgetContext c)
     {
@@ -47,7 +54,10 @@ public sealed class TwitchWidget : DockPanel, IDisposable
         }
     }
 
-    private void OnMinute(DateTime now) => _ = RefreshAsync();
+    private void OnMinute(DateTime now)
+    {
+        if (!_signingIn) _ = RefreshAsync(); // the code must stay on screen until it is used
+    }
 
     private async Task RefreshAsync()
     {
@@ -93,6 +103,7 @@ public sealed class TwitchWidget : DockPanel, IDisposable
 
     private async Task SignInAsync()
     {
+        _signingIn = true;
         try
         {
             var code = await Api.StartSignInAsync(ClientId, _cts.Token);
@@ -116,11 +127,21 @@ public sealed class TwitchWidget : DockPanel, IDisposable
             ShowSignIn();
             _c.Toast(Loc.T("No se pudo conectar con Twitch: {0}", ex.Message));
         }
+        finally { _signingIn = false; }
     }
 
     private void ShowChannel(TwitchChannel ch)
     {
-        _body.Children.Clear();
+        if (_form is null || !_body.Children.Contains(_form))
+        {
+            _body.Children.Clear();
+            _body.Children.Add(_numbers);
+            _body.Children.Add(_form = BuildForm());
+        }
+        Fill(_title, ref _titleShown, ch.Title);
+        Fill(_category, ref _categoryShown, ch.Category);
+
+        _numbers.Children.Clear();
         var status = new StackPanel { Orientation = Orientation.Horizontal };
         var dot = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         if (ch.Live) dot.Fill = LiveBrush; else dot.SetResourceReference(Shape.FillProperty, "TextTertiaryBrush");
@@ -129,38 +150,56 @@ public sealed class TwitchWidget : DockPanel, IDisposable
             ? Loc.T("En directo · {0}", ch.LiveSince is { } since ? (DateTimeOffset.UtcNow - since).ToString(@"h\:mm\:ss") : "")
             : Loc.T("Sin conexión");
         status.Children.Add(new TextBlock { Text = line, FontSize = 15, FontWeight = FontWeights.SemiBold });
-        _body.Children.Add(status);
+        _numbers.Children.Add(status);
 
         var news = ch.NewFollowers(DateTimeOffset.UtcNow);
         var numbers = new List<string>();
         if (ch.Live) numbers.Add(Loc.T("{0} espectadores", ch.Viewers.ToString("N0", Loc.Culture)));
         numbers.Add(Loc.T("{0} seguidores", ch.Followers.ToString("N0", Loc.Culture)));
         if (news > 0) numbers.Add(ch.Live ? Loc.T("+{0} en este directo", news) : Loc.T("+{0} en 24 h", news));
-        _body.Children.Add(Ui.Text(string.Join(" · ", numbers), wrap: true));
+        _numbers.Children.Add(Ui.Text(string.Join(" · ", numbers), wrap: true));
         if (ch.RecentFollowers.Count > 0)
-            _body.Children.Add(Ui.Text(Loc.T("Últimos: {0}", string.Join(", ", ch.RecentFollowers.Take(4).Select(f => f.Name))), wrap: true));
+            _numbers.Children.Add(Ui.Text(Loc.T("Últimos: {0}", string.Join(", ", ch.RecentFollowers.Take(4).Select(f => f.Name))), wrap: true));
+    }
 
-        var title = new TextBox { Style = Ui.Style("FieldTextBox"), Text = ch.Title, MaxLength = 140, Margin = new Thickness(0, 12, 0, 6) };
-        var category = new TextBox { Style = Ui.Style("FieldTextBox"), Text = ch.Category, MaxLength = 80, Margin = new Thickness(0, 0, 0, 8) };
-        _body.Children.Add(Ui.WithPlaceholder(title, Loc.T("Título del directo")));
-        _body.Children.Add(Ui.WithPlaceholder(category, Loc.T("Categoría (p. ej. Fortnite)")));
-        var save = Ui.Pill(Loc.T("Guardar en Twitch"), () => _ = SaveAsync(title.Text, category.Text, ch), accent: true);
+    private StackPanel BuildForm()
+    {
+        var form = new StackPanel();
+        _titleShown = _categoryShown = "";
+        _title = new TextBox { Style = Ui.Style("FieldTextBox"), MaxLength = 140, Margin = new Thickness(0, 12, 0, 6) };
+        _category = new TextBox { Style = Ui.Style("FieldTextBox"), MaxLength = 80, Margin = new Thickness(0, 0, 0, 8) };
+        form.Children.Add(Ui.WithPlaceholder(_title, Loc.T("Título del directo")));
+        form.Children.Add(Ui.WithPlaceholder(_category, Loc.T("Categoría (p. ej. Fortnite)")));
+        var save = Ui.Pill(Loc.T("Guardar en Twitch"), () => _ = SaveAsync(), accent: true);
         save.HorizontalAlignment = HorizontalAlignment.Left;
         var bottom = new DockPanel();
         var signOut = Ui.Pill(Loc.T("Desconectar"), () => { Api.SignOut(); ShowSignIn(); });
         DockPanel.SetDock(signOut, Dock.Right);
         bottom.Children.Add(signOut);
         bottom.Children.Add(save);
-        _body.Children.Add(bottom);
+        form.Children.Add(bottom);
+        return form;
     }
 
-    private async Task SaveAsync(string title, string category, TwitchChannel before)
+    /// <summary>Puts what Twitch has in the box, unless the user changed it.</summary>
+    private static void Fill(TextBox box, ref string shown, string fresh)
     {
+        if (box.Text != shown) return;
+        shown = fresh;
+        if (box.Text != fresh) box.Text = fresh;
+    }
+
+    private async Task SaveAsync()
+    {
+        string title = _title.Text, category = _category.Text;
         try
         {
             var picked = await Api.UpdateAsync(
-                title.Trim() == before.Title ? null : title.Trim(),
-                category.Trim() == before.Category ? null : category.Trim(), _cts.Token);
+                title.Trim() == _titleShown ? null : title.Trim(),
+                category.Trim() == _categoryShown ? null : category.Trim(), _cts.Token);
+            // Saved: no longer the user's draft, unless they kept typing meanwhile.
+            if (_title.Text == title) _titleShown = title;
+            if (_category.Text == category) _category.Text = _categoryShown = picked ?? category;
             _c.Toast(picked is null ? Loc.T("Guardado en Twitch") : Loc.T("Guardado en Twitch · categoría: {0}", picked));
             await RefreshAsync();
         }
