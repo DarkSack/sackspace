@@ -94,7 +94,7 @@ Se dice en Ajustes › Dock:
 Estados: `Visible → Ocultando → Oculto → Apareciendo → Visible`.
 
 - **Ocultar:** 800 ms después de que salga el puntero, si no hay un desplegable ni un menú abierto. Desliza hacia el borde en 180 ms.
-- **Aparecer:** una franja transparente de 2 px y siempre encima en el borde recibe la entrada del puntero. Se espera 150 ms para no saltar al rozar el borde. No hay sondeo del ratón.
+- **Aparecer:** una franja transparente y siempre encima en el borde recibe la entrada del puntero. Mide 2 px en el borde de la pantalla, que frena el puntero, y 8 px si entre medias está la barra de Windows, donde nada lo frena. Se espera 150 ms para no saltar al rozar el borde. No hay sondeo del ratón.
 - **Ocultar si lo tapan (`intelliHide`, apagado):** se oculta cuando una ventana cubre su rectángulo. Usa los mismos avisos de `ActivityGovernor` que hoy dejan en reposo las vistas tapadas.
 - **Pantalla completa:** con un juego o vídeo a pantalla completa el Dock se oculta y no aparece en el borde (`SHQueryUserNotificationState`, ya en uso).
 

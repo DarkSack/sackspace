@@ -1150,7 +1150,7 @@ internal sealed class DockWindow : Window
         _glass = null;
     }
 
-    /// <summary>A 2 px strip at the edge that brings the hidden Dock back (no mouse polling).</summary>
+    /// <summary>A thin strip at the edge that brings the hidden Dock back (no mouse polling).</summary>
     private sealed class EdgeStrip : Window
     {
         private readonly DockWindow _dock;
@@ -1188,12 +1188,23 @@ internal sealed class DockWindow : Window
         public void Place(string edge, Native.RECT area, int x, int y, int w, int h)
         {
             if (_hwnd == IntPtr.Zero || !IsVisible) return;
+            // The screen's edge stops the pointer, so 2 px are enough there. Next to the taskbar nothing stops it:
+            // the strip is as thick as the Dock's gap, or it would be nearly impossible to rest on.
+            var screen = _dock.Monitor.Bounds;
+            var atEdge = edge switch
+            {
+                "top" => area.Top == screen.Top,
+                "left" => area.Left == screen.Left,
+                "right" => area.Right == screen.Right,
+                _ => area.Bottom == screen.Bottom,
+            };
+            var t = atEdge ? 2 : (int)Math.Round(8 * _dock.Monitor.Scale);
             var (sx, sy, sw, sh) = edge switch
             {
-                "top" => (x, area.Top, w, 2),
-                "left" => (area.Left, y, 2, h),
-                "right" => (area.Right - 2, y, 2, h),
-                _ => (x, area.Bottom - 2, w, 2),
+                "top" => (x, area.Top, w, t),
+                "left" => (area.Left, y, t, h),
+                "right" => (area.Right - t, y, t, h),
+                _ => (x, area.Bottom - t, w, t),
             };
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, sx, sy, sw, sh, Native.SWP_NOACTIVATE);
         }
