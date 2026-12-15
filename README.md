@@ -71,11 +71,11 @@ La arquitectura está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 SackSpace es gratis y de código abierto, con [licencia MIT](LICENSE). Si publicas una versión modificada, ponle otro nombre. Las condiciones de uso y la privacidad están en [installer/LICENCIA.txt](installer/LICENCIA.txt), el mismo texto que muestra el instalador.
 
-## Política de firma de código
+## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Las versiones publicadas hasta ahora no llevan una firma que Windows reconozca. Cada Release trae el SHA-256 de su instalador para comprobar la descarga. La idea es firmarlas con SignPath Foundation, si acepta el proyecto; esta sección dirá cuándo.
 
-- Los instaladores oficiales se compilan en GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) a partir del código de este repositorio; primero se firma `SackSpace.exe` y luego el instalador que lo contiene. Lo que no salga de ese workflow no está firmado por el proyecto.
+- Los instaladores oficiales se compilan en GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) a partir del código de este repositorio; con firma, primero se firma `SackSpace.exe` y luego el instalador que lo contiene. Solo se firmará lo que salga de ese workflow.
 - Autores y revisores (committers and reviewers): [DarkSack](https://github.com/DarkSack).
 - Aprobación de cada firma (approvers): [DarkSack](https://github.com/DarkSack).
 - Todos usan verificación en dos pasos en GitHub y en SignPath.
