@@ -6,6 +6,7 @@
 | Superficies de widget (mini y desplegable) y `WidgetContext.Visible` | Hecho para el Dock |
 | Centro de personalización (Ajustes en páginas) | Hecho (ver abajo) |
 | Selector de temas y tokens del tema v2 | Hecho (ver abajo) |
+| Galería con filtros y PluginHost completo | Hecho (ver abajo) |
 | Release 0.6 | Pendiente: se publica solo cuando Sack lo pida |
 
 ## Dock 1.0
@@ -77,4 +78,14 @@ Lo que pedía `liquid-glass.md`, salvo lo marcado abajo:
 - Contraste automático (subir la opacidad si el texto queda por debajo de 4,5:1 sobre el fondo): necesita medir el fondo bajo cada panel.
 - Niveles de profundidad 2 y 3 (menús y diálogos) siguen con su opacidad fija.
 - No probado en máquina con contraste alto real ni con transparencia apagada; solo la lógica, con pruebas.
+
+## Galería y PluginHost
+
+- **Galería («Añadir widget»):** búsqueda por nombre o descripción (sin distinguir mayúsculas ni tildes), filtro por categoría (solo las que tienen widgets) y, en cada tarjeta, etiquetas de Dock y permisos. Los widgets de un plugin dicen «Extensión: nombre · autor». Las filas miden lo que su tarjeta más alta, no la más alta de toda la galería.
+- **`initialize` y `create` llevan los tokens del tema** (`PluginTheme.Tokens`). Al arrancar salen de la configuración; después, del tema aplicado.
+- **`visible`:** el panel avisa al plugin cuando deja de verse o vuelve (`IsolatedContext.Visible` y `VisibleChanged`).
+- **`settingsChanged`:** cambiar opciones ya no rehace el panel. Los widgets integrados que implementen `ISettingsListener` y los de plugin que implementen `IIsolatedSettingsAware` las aplican ellos mismos; el resto se crea otra vez como antes.
+- **Plugin aislado dentro de SackSpace** (`general.inProcessPlugins`): el mismo bucle del plugin corre en un hilo del propio proceso, por la misma tubería con nombre, así que el reinicio único y «Se detuvo» funcionan igual. Un perfil importado no trae esta lista.
+
+Probado: 158 pruebas (tema, visibilidad y opciones por la tubería, con y sin `IIsolatedSettingsAware`). En la instancia de prueba, `DaysUntilIsolated` arrancó dentro de SackSpace sin proceso hijo y su panel se dibujó («Navidad, 10 días»), visto con `--snapshot`.
 

@@ -81,7 +81,10 @@ public partial class App : Application
         Log.Info($"SackSpace {typeof(App).Assembly.GetName().Version?.ToString(3)} · configuración: {outcome} · datos en {data}");
         Anim.Configure(config.General.Animations && snapshot is null);
         WidgetRegistry.RegisterBuiltIns();
-        var plugins = PluginLoader.Load(data, config.General.Plugins);
+        // Plugins start before the first window: their «initialize» gets the theme from the config alone.
+        var startTheme = new Core.Themes.ThemeCatalog(Path.Combine(data, "themes")).Get(config.Appearance.ThemeId);
+        IsolatedPlugin.ThemeTokens = Core.Plugins.PluginTheme.Tokens(Core.Themes.ResolvedTheme.Resolve(startTheme, config.Appearance, config.ActiveWorkspace?.Accent, null));
+        var plugins = PluginLoader.Load(data, config.General.Plugins, config.General.InProcessPlugins);
 
         var session = new ConfigSession(store, config);
         var s = new AppServices

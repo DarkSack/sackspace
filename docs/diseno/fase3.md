@@ -87,4 +87,4 @@ Cada plugin aislado suma unos 10 MB privados. La memoria en uso es casi toda com
 
 Pruebas nuevas: `PluginHostTests` (ida y vuelta de initialize, create, event y save por una tubería; mensajes demasiado grandes o rotos; límites de la vista; manifiestos). Ejemplo: `samples/DaysUntilIsolated`.
 
-**Queda para la Fase 4:** los tokens del tema en `initialize`, `visible` y `settingsChanged` (hoy, al cambiar opciones, el panel se vuelve a crear), y que el usuario elija correr dentro del proceso un plugin aislado. Al redibujar se pierde el foco de un `input`, por eso solo avisa al pulsar Intro.
+**Hecho en la Fase 4** (ver fase4.md): los tokens del tema en `initialize`, `visible`, `settingsChanged` y correr dentro del proceso un plugin aislado. Al redibujar se pierde el foco de un `input`, por eso solo avisa al pulsar Intro.

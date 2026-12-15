@@ -40,18 +40,7 @@ public static class Program
         List<IIsolatedWidgetFactory> factories = [];
         try
         {
-            var manifest = PluginManifest.Read(folder) ?? throw new InvalidDataException("Falta plugin.json.");
-            var dll = Path.Combine(folder, manifest.Entry);
-            // The plugin's own dependencies sit next to it; SackSpace.Core comes from this exe.
-            AppDomain.CurrentDomain.AssemblyResolve += (_, e) =>
-            {
-                var path = Path.Combine(folder, new AssemblyName(e.Name).Name + ".dll");
-                return File.Exists(path) ? Assembly.LoadFrom(path) : null;
-            };
-            factories = Assembly.LoadFrom(dll).GetExportedTypes()
-                .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IIsolatedWidgetFactory).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) is not null)
-                .Select(t => (IIsolatedWidgetFactory)Activator.CreateInstance(t)!)
-                .ToList();
+            factories = PluginHostLoop.LoadFactories(folder);
         }
         catch (Exception ex)
         {

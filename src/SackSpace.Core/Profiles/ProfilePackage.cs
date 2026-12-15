@@ -60,6 +60,7 @@ public static class ProfilePackage
         if (!includePlayTime) copy.PlayTime = [];
         copy.Appearance.CustomWallpaper = null;
         copy.General.Plugins = [];
+        copy.General.InProcessPlugins = [];
         foreach (var panel in copy.AllWorkspaces.SelectMany(w => w.Panels))
             if (MachineOptions.TryGetValue(panel.Widget, out var keys))
                 foreach (var key in keys) panel.Settings.Remove(key);

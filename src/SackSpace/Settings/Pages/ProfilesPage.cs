@@ -199,6 +199,7 @@ public sealed partial class SettingsWindow
             ProfilePackage.Remap(c, _pendingMap);
             // This PC decides which plugins run and whether SackSpace starts with Windows.
             c.General.Plugins = Config.General.Plugins;
+            c.General.InProcessPlugins = Config.General.InProcessPlugins;
             c.General.StartWithWindows = Config.General.StartWithWindows;
             if (c.PlayTime.Count == 0) c.PlayTime = Config.PlayTime;
 

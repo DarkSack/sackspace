@@ -63,6 +63,7 @@ public sealed class AppServices
         var primary = Hosts?.Monitors.FirstOrDefault(m => m.IsPrimary);
         var dominant = primary is null ? null : Wallpaper.Get(primary).Dominant;
         Theme.Apply(Session.Config, dominant, animate);
+        IsolatedPlugin.ThemeTokens = Core.Plugins.PluginTheme.Tokens(Theme.Current);
         Wallpaper.BlurRadius = Theme.Current.BlurRadius;
         Wallpaper.BlurByMonitor = Session.Config.Appearance.BlurByMonitor;
     }

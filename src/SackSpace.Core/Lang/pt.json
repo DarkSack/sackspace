@@ -648,5 +648,20 @@
 "Un perfil es un archivo .sackspace con tus espacios, paneles, tema, fondo y Dock, para llevarlos a otro PC o guardar una copia. No lleva contraseñas ni sesiones.": "Um perfil é um arquivo .sackspace com seus espaços, painéis, tema, fundo e Dock, para levá-los a outro PC ou guardar uma cópia. Não leva senhas nem sessões.",
 "Widgets": "Widgets",
 "Windows tiene apagados los efectos de transparencia: SackSpace usa el material sólido, sin cristal.": "O Windows está com os efeitos de transparência desligados: o SackSpace usa o material sólido, sem vidro.",
-"Windows tiene el contraste alto encendido: SackSpace usa sus colores y el material sólido, sea cual sea el tema.": "O Windows está com alto contraste ligado: o SackSpace usa as cores dele e o material sólido, seja qual for o tema."
+"Windows tiene el contraste alto encendido: SackSpace usa sus colores y el material sólido, sea cual sea el tema.": "O Windows está com alto contraste ligado: o SackSpace usa as cores dele e o material sólido, seja qual for o tema.",
+"Audio": "Áudio",
+"Buscar widgets": "Buscar widgets",
+"Correr «{0}» dentro de SackSpace": "Rodar «{0}» dentro do SackSpace",
+"Cuentas": "Contas",
+"Entretenimiento": "Entretenimento",
+"Extensión": "Extensão",
+"Integraciones": "Integrações",
+"Internet": "Internet",
+"Multimedia": "Multimídia",
+"Ningún widget coincide.": "Nenhum widget corresponde.",
+"Personalización": "Personalização",
+"Procesos": "Processos",
+"Productividad": "Produtividade",
+"Red local": "Rede local",
+"Sin proceso propio: gasta menos memoria, pero corre con todos tus permisos y, si falla, puede cerrar SackSpace. Solo si confías en quien lo hizo. Se aplica al reiniciar.": "Sem processo próprio: gasta menos memória, mas roda com todas as suas permissões e, se falhar, pode fechar o SackSpace. Só se você confia em quem o fez. Aplica-se ao reiniciar."
 }

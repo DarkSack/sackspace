@@ -23,7 +23,7 @@ internal sealed class IsolatedWidgetFactory(IsolatedPlugin plugin, WidgetDescrip
 /// Draws what the plugin process sends (a ViewNode tree) with SackSpace's own controls and
 /// sends back clicks, toggles and inputs. At most 10 redraws a second; the last view wins.
 /// </summary>
-internal sealed class IsolatedWidgetView : DockPanel, IDisposable
+internal sealed class IsolatedWidgetView : DockPanel, IDisposable, ISettingsListener
 {
     private readonly IsolatedPlugin _plugin;
     private readonly WidgetDescriptor _descriptor;
@@ -50,8 +50,16 @@ internal sealed class IsolatedWidgetView : DockPanel, IDisposable
             if (_pending is null) _throttle.Stop();
             else Apply();
         };
+        context.VisibleChanged += SendVisible;
         plugin.Add(this);
     }
+
+    private void SendVisible(bool visible) =>
+        _plugin.Send("visible", new JsonObject { ["instance"] = Instance, ["visible"] = visible });
+
+    /// <summary>New options go to the plugin; the panel is not created again.</summary>
+    public void SettingsChanged() =>
+        _plugin.Send("settingsChanged", new JsonObject { ["instance"] = Instance, ["settings"] = _context.Settings.DeepClone() });
 
     /// <summary>Asks the plugin for this panel's widget (again, after a restart).</summary>
     public void Attach() =>
@@ -61,6 +69,8 @@ internal sealed class IsolatedWidgetView : DockPanel, IDisposable
             ["widget"] = _descriptor.Id,
             ["surface"] = "panel",
             ["settings"] = _context.Settings.DeepClone(),
+            ["visible"] = _context.Visible,
+            ["theme"] = IsolatedPlugin.ThemeTokens.DeepClone(),
         });
 
     public void ShowStopped() => _body.Content = Ui.Text(Loc.T("Se detuvo."), wrap: true);
@@ -94,6 +104,7 @@ internal sealed class IsolatedWidgetView : DockPanel, IDisposable
     public void Dispose()
     {
         _throttle.Stop();
+        _context.VisibleChanged -= SendVisible;
         _plugin.Remove(this);
     }
 

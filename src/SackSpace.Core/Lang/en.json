@@ -648,5 +648,20 @@
 "Un perfil es un archivo .sackspace con tus espacios, paneles, tema, fondo y Dock, para llevarlos a otro PC o guardar una copia. No lleva contraseñas ni sesiones.": "A profile is a .sackspace file with your workspaces, panels, theme, background and Dock, to take them to another PC or keep a copy. It holds no passwords or sessions.",
 "Widgets": "Widgets",
 "Windows tiene apagados los efectos de transparencia: SackSpace usa el material sólido, sin cristal.": "Windows has transparency effects off: SackSpace uses the solid material, without glass.",
-"Windows tiene el contraste alto encendido: SackSpace usa sus colores y el material sólido, sea cual sea el tema.": "Windows has high contrast on: SackSpace uses its colours and the solid material, whatever the theme."
+"Windows tiene el contraste alto encendido: SackSpace usa sus colores y el material sólido, sea cual sea el tema.": "Windows has high contrast on: SackSpace uses its colours and the solid material, whatever the theme.",
+"Audio": "Audio",
+"Buscar widgets": "Search widgets",
+"Correr «{0}» dentro de SackSpace": "Run «{0}» inside SackSpace",
+"Cuentas": "Accounts",
+"Entretenimiento": "Entertainment",
+"Extensión": "Extension",
+"Integraciones": "Integrations",
+"Internet": "Internet",
+"Multimedia": "Media",
+"Ningún widget coincide.": "No widget matches.",
+"Personalización": "Personalization",
+"Procesos": "Processes",
+"Productividad": "Productivity",
+"Red local": "Local network",
+"Sin proceso propio: gasta menos memoria, pero corre con todos tus permisos y, si falla, puede cerrar SackSpace. Solo si confías en quien lo hizo. Se aplica al reiniciar.": "No process of its own: it uses less memory, but runs with all your permissions and, if it fails, can close SackSpace. Only if you trust whoever made it. Applies after restarting."
 }

@@ -77,6 +77,54 @@ public class PluginHostTests
         await loop.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+    /// <summary>Draws its colour, its visibility and its options; counts how many times it was created.</summary>
+    private sealed class Echo(bool aware) : IIsolatedWidgetFactory
+    {
+        public int Created;
+        public WidgetDescriptor Descriptor { get; } = new("prueba.eco", "Eco", "", "", 200, 120, 100, 80, []);
+        public IIsolatedWidget Create(IsolatedContext c) { Created++; return aware ? new Aware(c) : new Plain(c); }
+
+        private class Plain : IIsolatedWidget
+        {
+            protected readonly IsolatedContext C;
+            public Plain(IsolatedContext c) { C = c; c.VisibleChanged += _ => Draw(); Draw(); }
+            protected void Draw() => C.Render(ViewNode.Label($"{(string?)C.Theme["accent"]} {C.Visible} {(string?)C.Settings["t"]}"));
+            public void Dispose() { }
+        }
+
+        private sealed class Aware(IsolatedContext c) : Plain(c), IIsolatedSettingsAware
+        {
+            public void OnSettingsChanged() => Draw();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Theme_visible_and_settings_reach_the_widget(bool aware)
+    {
+        var (server, client) = Pipes();
+        using var host = new RpcChannel(server);
+        var echo = new Echo(aware);
+        var loop = new PluginHostLoop(new RpcChannel(client), [echo]).RunAsync();
+
+        await host.SendAsync(RpcChannel.Request(1, "initialize", new JsonObject { ["contract"] = 2, ["theme"] = new JsonObject { ["accent"] = "#112233" } }));
+        await Next(host, "result");
+        await host.SendAsync(RpcChannel.Notification("create", new JsonObject { ["instance"] = "i1", ["widget"] = "prueba.eco", ["visible"] = false, ["settings"] = new JsonObject { ["t"] = "a" } }));
+        Assert.Equal("#112233 False a", (string?)(await Next(host, "render"))["params"]!["view"]!["text"]);
+
+        await host.SendAsync(RpcChannel.Notification("visible", new JsonObject { ["instance"] = "i1", ["visible"] = true }));
+        Assert.Equal("#112233 True a", (string?)(await Next(host, "render"))["params"]!["view"]!["text"]);
+
+        await host.SendAsync(RpcChannel.Notification("settingsChanged", new JsonObject { ["instance"] = "i1", ["settings"] = new JsonObject { ["t"] = "b" } }));
+        Assert.Equal("#112233 True b", (string?)(await Next(host, "render"))["params"]!["view"]!["text"]);
+        // Without IIsolatedSettingsAware the widget is created again; with it, only told.
+        Assert.Equal(aware ? 1 : 2, echo.Created);
+
+        server.Dispose();
+        await loop.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task Oversize_and_broken_messages_are_refused()
     {

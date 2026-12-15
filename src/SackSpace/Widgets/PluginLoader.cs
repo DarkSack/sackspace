@@ -7,7 +7,7 @@ using SackSpace.Services;
 namespace SackSpace.Widgets;
 
 /// <summary>A folder in plugins\ and what came of loading it.</summary>
-public sealed record PluginInfo(string Name, string Folder, bool Enabled, IReadOnlyList<string> Widgets, string? Error, PluginManifest? Manifest = null);
+public sealed record PluginInfo(string Name, string Folder, bool Enabled, IReadOnlyList<string> Widgets, string? Error, PluginManifest? Manifest = null, bool InProcess = false);
 
 /// <summary>
 /// Third-party widgets: each plugin is a folder in &lt;data&gt;\plugins. With a plugin.json that
@@ -21,7 +21,7 @@ public static class PluginLoader
     public static string Folder(string dataFolder) => Path.Combine(dataFolder, "plugins");
 
     /// <summary>Every plugin folder found, loading (and registering the widgets of) the enabled ones.</summary>
-    public static IReadOnlyList<PluginInfo> Load(string dataFolder, ICollection<string> enabled)
+    public static IReadOnlyList<PluginInfo> Load(string dataFolder, ICollection<string> enabled, ICollection<string>? inProcess = null)
     {
         var root = Folder(dataFolder);
         if (!Directory.Exists(root)) return [];
@@ -56,7 +56,7 @@ public static class PluginLoader
                              .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IWidgetFactory).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) is not null))
                 {
                     var factory = (IWidgetFactory)Activator.CreateInstance(type)!;
-                    if (TryRegister(name, factory)) widgets.Add(factory.Descriptor.Name);
+                    if (TryRegister(name, factory, manifest)) widgets.Add(factory.Descriptor.Name);
                 }
                 list.Add(new PluginInfo(name, dir, true, widgets, widgets.Count == 0 ? Core.Loc.T("No trae ningún widget.") : null, manifest));
                 Log.Info($"Plugin {name}: {widgets.Count} widget(s)");
@@ -73,7 +73,7 @@ public static class PluginLoader
         // Task.Run: no UI thread to come back to while startup waits.
         var started = Task.Run(() => Task.WhenAll(isolated.Select(async p =>
         {
-            try { return (p, Plugin: await IsolatedPlugin.StartAsync(p.Dir, p.Manifest).ConfigureAwait(false), Error: (Exception?)null); }
+            try { return (p, Plugin: await IsolatedPlugin.StartAsync(p.Dir, p.Manifest, inProcess?.Contains(p.Name) == true).ConfigureAwait(false), Error: (Exception?)null); }
             catch (Exception ex) { return (p, Plugin: (IsolatedPlugin?)null, Error: ex); }
         }))).GetAwaiter().GetResult();
         foreach (var (p, plugin, error) in started)
@@ -85,23 +85,24 @@ public static class PluginLoader
                     ? Core.Loc.T("No respondió a tiempo.") : Core.Loc.T("No arrancó: {0}", error!.Message), p.Manifest));
                 continue;
             }
-            var widgets = plugin.Widgets.Where(d => TryRegister(p.Name, new IsolatedWidgetFactory(plugin, d))).Select(d => d.Name).ToList();
-            list.Add(new PluginInfo(p.Name, p.Dir, true, widgets, widgets.Count == 0 ? Core.Loc.T("No trae ningún widget.") : null, p.Manifest));
-            Log.Info($"Plugin {p.Name} (aislado): {widgets.Count} widget(s)");
+            var widgets = plugin.Widgets.Where(d => TryRegister(p.Name, new IsolatedWidgetFactory(plugin, d), p.Manifest)).Select(d => d.Name).ToList();
+            list.Add(new PluginInfo(p.Name, p.Dir, true, widgets, widgets.Count == 0 ? Core.Loc.T("No trae ningún widget.") : null, p.Manifest, plugin.InProcess));
+            Log.Info($"Plugin {p.Name} ({(plugin.InProcess ? "dentro de SackSpace" : "aislado")}): {widgets.Count} widget(s)");
         }
         list.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
         return list;
     }
 
     /// <summary>A plugin cannot replace a built-in widget or another plugin's.</summary>
-    private static bool TryRegister(string plugin, IWidgetFactory factory)
+    private static bool TryRegister(string plugin, IWidgetFactory factory, PluginManifest? manifest)
     {
         if (BuiltInWidgets.Find(factory.Descriptor.Id) is not null || WidgetRegistry.Find(factory.Descriptor.Id) is not null)
         {
             Log.Warn($"Plugin {plugin}: el widget '{factory.Descriptor.Id}' ya existe; se ignora");
             return false;
         }
-        WidgetRegistry.Register(factory);
+        var name = string.IsNullOrWhiteSpace(manifest?.Name) ? plugin : manifest.Name;
+        WidgetRegistry.Register(factory, string.IsNullOrWhiteSpace(manifest?.Author) ? name : name + " · " + manifest.Author);
         return true;
     }
 }

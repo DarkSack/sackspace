@@ -21,21 +21,28 @@ internal sealed class IsolatedPlugin
     private RpcChannel? _rpc;
     private int _restarts;
 
+    /// <summary>The theme's tokens (PluginTheme), kept current by AppServices.ApplyTheme.</summary>
+    public static JsonObject ThemeTokens { get; set; } = [];
+
     public PluginManifest Manifest { get; }
     public string Folder { get; }
     public IReadOnlyList<WidgetDescriptor> Widgets { get; private set; } = [];
     public bool Stopped { get; private set; } = true;
 
-    private IsolatedPlugin(string folder, PluginManifest manifest)
+    /// <summary>The user chose to run it inside SackSpace: same protocol, no process of its own.</summary>
+    public bool InProcess { get; }
+
+    private IsolatedPlugin(string folder, PluginManifest manifest, bool inProcess)
     {
         Folder = folder;
         Manifest = manifest;
+        InProcess = inProcess;
     }
 
-    /// <summary>Starts the process and waits (5 s at most) for the widgets it offers.</summary>
-    public static async Task<IsolatedPlugin> StartAsync(string folder, PluginManifest manifest)
+    /// <summary>Starts the process (or the in-process loop) and waits (5 s at most) for the widgets it offers.</summary>
+    public static async Task<IsolatedPlugin> StartAsync(string folder, PluginManifest manifest, bool inProcess = false)
     {
-        var plugin = new IsolatedPlugin(folder, manifest);
+        var plugin = new IsolatedPlugin(folder, manifest, inProcess);
         await plugin.LaunchAsync().ConfigureAwait(false);
         return plugin;
     }
@@ -47,13 +54,14 @@ internal sealed class IsolatedPlugin
         PluginSandbox.Child? child = null;
         try
         {
-            child = PluginSandbox.Start(Environment.ProcessPath!, $"--plugin-host --plugin \"{Folder}\" --pipe {name}");
+            if (InProcess) RunHere(name);
+            else child = PluginSandbox.Start(Environment.ProcessPath!, $"--plugin-host --plugin \"{Folder}\" --pipe {name}");
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await pipe.WaitForConnectionAsync(cts.Token).ConfigureAwait(false);
-            if (!PluginSandbox.ClientIs(pipe, child.Pid)) throw new InvalidDataException("Otro proceso se conectó a la tubería del plugin.");
+            if (!PluginSandbox.ClientIs(pipe, child?.Pid ?? Environment.ProcessId)) throw new InvalidDataException("Otro proceso se conectó a la tubería del plugin.");
 
             var rpc = new RpcChannel(pipe);
-            await rpc.SendAsync(RpcChannel.Request(1, "initialize", new JsonObject { ["contract"] = PluginManifest.Contract, ["locale"] = Core.Loc.Culture.Name }), cts.Token).ConfigureAwait(false);
+            await rpc.SendAsync(RpcChannel.Request(1, "initialize", new JsonObject { ["contract"] = PluginManifest.Contract, ["locale"] = Core.Loc.Culture.Name, ["theme"] = ThemeTokens.DeepClone() }), cts.Token).ConfigureAwait(false);
             JsonObject? reply;
             while ((reply = await rpc.ReadAsync(cts.Token).ConfigureAwait(false)) is not null && reply["result"] is null) Handle(reply);
             if (reply is null) throw new IOException("El plugin se cerró al empezar.");
@@ -70,6 +78,22 @@ internal sealed class IsolatedPlugin
             throw;
         }
     }
+
+    /// <summary>The plugin's side on a thread of this process, over the same pipe: a crash closes the pipe like a dead process.</summary>
+    private void RunHere(string pipeName) => _ = Task.Run(async () =>
+    {
+        using var client = new System.IO.Pipes.NamedPipeClientStream(".", pipeName, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+        try
+        {
+            await client.ConnectAsync(5000).ConfigureAwait(false);
+            using var rpc = new RpcChannel(client);
+            List<IIsolatedWidgetFactory> factories = [];
+            try { factories = PluginHostLoop.LoadFactories(Folder); }
+            catch (Exception ex) { Log.Error($"Plugin {Manifest.Id} (dentro de SackSpace) no se pudo cargar", ex); }
+            await new PluginHostLoop(rpc, factories).RunAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) { Log.Error($"Plugin {Manifest.Id} (dentro de SackSpace) se detuvo", ex); }
+    });
 
     /// <summary>What the plugin says it offers, kept inside what SackSpace allows.</summary>
     private List<WidgetDescriptor> ParseWidgets(JsonArray? list)
@@ -97,7 +121,7 @@ internal sealed class IsolatedPlugin
         return result;
     }
 
-    private async Task ReadLoopAsync(RpcChannel rpc, PluginSandbox.Child child)
+    private async Task ReadLoopAsync(RpcChannel rpc, PluginSandbox.Child? child)
     {
         try
         {
@@ -108,7 +132,7 @@ internal sealed class IsolatedPlugin
             Log.Warn($"Plugin {Manifest.Id}: se cortó la conexión ({ex.Message})");
         }
         rpc.Dispose();
-        child.Dispose(); // closes the job: the process dies if it was still there
+        child?.Dispose(); // closes the job: the process dies if it was still there
         List<IsolatedWidgetView> views;
         lock (_gate)
         {

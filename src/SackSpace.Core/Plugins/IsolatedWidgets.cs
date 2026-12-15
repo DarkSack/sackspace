@@ -20,9 +20,49 @@ public interface IIsolatedWidget : IDisposable
     void OnEvent(string target, string kind, string? value) { }
 }
 
+/// <summary>
+/// A widget that applies new options itself. Without it, an options change disposes the
+/// widget and creates it again with the new Settings.
+/// </summary>
+public interface IIsolatedSettingsAware
+{
+    /// <summary>Context.Settings already holds the new options.</summary>
+    void OnSettingsChanged();
+}
+
+/// <summary>The theme's colours and sizes as plugins see them (docs/diseno/widgets-v2.md, «initialize»).</summary>
+public static class PluginTheme
+{
+    public static JsonObject Tokens(Themes.ResolvedTheme t) => new()
+    {
+        ["isDark"] = t.IsDark,
+        ["material"] = t.Material,
+        ["accent"] = t.Accent.ToHex(),
+        ["foreground"] = t.Foreground.ToHex(),
+        ["secondaryForeground"] = t.SecondaryForeground.ToHex(),
+        ["glassTint"] = t.GlassTint.ToHex(),
+        ["cornerRadius"] = t.CornerRadius,
+        ["motion"] = t.Motion,
+    };
+}
+
 /// <summary>The widget's side of the panel. Render and Save may be called from any thread.</summary>
 public sealed class IsolatedContext(string instance, string surface, JsonObject settings, Action<string, JsonObject> send)
 {
+    /// <summary>The theme's tokens (PluginTheme): from «initialize», then from each «create».</summary>
+    public JsonObject Theme { get; internal set; } = [];
+
+    /// <summary>The panel can be seen. While false, a widget should not poll or redraw.</summary>
+    public bool Visible { get; private set; } = true;
+    public event Action<bool>? VisibleChanged;
+
+    internal void SetVisible(bool visible)
+    {
+        if (Visible == visible) return;
+        Visible = visible;
+        VisibleChanged?.Invoke(visible);
+    }
+
     public string Instance { get; } = instance;
     /// <summary>"panel" for now; "dock" and "popover" arrive with the Dock.</summary>
     public string Surface { get; } = surface;

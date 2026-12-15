@@ -59,5 +59,8 @@ public sealed class DaysUntil : IIsolatedWidget
         Draw();
     }
 
+    /// <summary>New options: redraw with them, keeping the count (without this interface the widget is created again).</summary>
+    public void OnSettingsChanged() => Draw();
+
     public void Dispose() { }
 }

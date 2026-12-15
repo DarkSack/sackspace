@@ -72,6 +72,8 @@ public sealed class GeneralSettings
     public string Language { get; set; } = "auto";
     /// <summary>Folder names in &lt;data&gt;\plugins the user allowed to run.</summary>
     public List<string> Plugins { get; set; } = [];
+    /// <summary>Isolated plugins (plugin.json) the user trusts to run inside SackSpace, without their own process.</summary>
+    public List<string> InProcessPlugins { get; set; } = [];
 }
 
 public enum AccentMode

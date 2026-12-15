@@ -87,11 +87,31 @@ public sealed class WidgetContext(PanelState panel, AppServices services, HostVi
     }
 }
 
+/// <summary>
+/// A widget view that applies new options itself. Without it, an options change creates
+/// the widget again.
+/// </summary>
+public interface ISettingsListener
+{
+    /// <summary>WidgetContext.Settings already holds the new options.</summary>
+    void SettingsChanged();
+}
+
 public static class WidgetRegistry
 {
     private static readonly Dictionary<string, IWidgetFactory> Factories = new();
 
-    public static void Register(IWidgetFactory factory) => Factories[factory.Descriptor.Id] = factory;
+    private static readonly Dictionary<string, string> Origins = new();
+
+    /// <param name="from">For a plugin's widget: «plugin · author», shown in the gallery.</param>
+    public static void Register(IWidgetFactory factory, string? from = null)
+    {
+        Factories[factory.Descriptor.Id] = factory;
+        if (from is not null) Origins[factory.Descriptor.Id] = from;
+    }
+
+    /// <summary>Who made a plugin's widget; null for the built-in ones.</summary>
+    public static string? Origin(string id) => Origins.GetValueOrDefault(id);
 
     public static IWidgetFactory? Find(string id) => Factories.GetValueOrDefault(id);
 

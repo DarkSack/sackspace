@@ -67,7 +67,7 @@ La carpeta lleva `plugin.json` y la DLL:
 }
 ```
 
-`permissions` admite `Internet`, `LocalNetwork`, `Files`, `Processes`, `Clipboard`, `Audio` y `Accounts`. Ajustes los muestra, pero en esta versión no se imponen.
+`permissions` admite `Internet`, `LocalNetwork`, `Files`, `Processes`, `Clipboard`, `Audio` y `Accounts`. La galería y Personalizar los muestran, pero en esta versión no se imponen.
 
 La DLL referencia solo `SackSpace.Core` (con `Private="false" ExcludeAssets="runtime"`) y tiene clases públicas que implementan `IIsolatedWidgetFactory`:
 
@@ -91,6 +91,10 @@ public sealed class MiWidget : IIsolatedWidget
 - **Vista:** `column`, `row`, `list`, `text` (`title`, `body`, `caption`), `glyph`, `bar` (0 a 1), `pill`, `toggle`, `input`, `image` (PNG de 256 KB como máximo) y `spacer`. Como mucho 1000 nodos y 32 niveles. SackSpace dibuja 10 vistas por segundo como mucho; vale la última.
 - **Eventos:** `click` (pill), `toggle` (`"true"`/`"false"`) e `input` (al pulsar Intro, con el texto).
 - **Datos:** en `c.Settings`, y `c.Save()` para guardarlos (256 KB como máximo).
+- **Tema:** `c.Theme` trae los colores y tamaños del tema (`isDark`, `material`, `accent`, `foreground`, `secondaryForeground`, `glassTint`, `cornerRadius`, `motion`), como texto `#RRGGBB` o número.
+- **Visibilidad:** `c.Visible` es falso mientras el panel no se ve (otro espacio, pantalla en reposo, pantalla completa). Escucha `c.VisibleChanged` y para tus temporizadores mientras tanto.
+- **Opciones:** al cambiarlas en la hoja de opciones, `c.Settings` ya trae las nuevas. Si tu widget implementa `IIsolatedSettingsAware`, se llama a `OnSettingsChanged()` y conserva su estado. Si no, se desecha y se crea otra vez.
+- **Dentro de SackSpace:** en Personalizar › Widgets, un plugin aislado ya activado ofrece «Correr dentro de SackSpace». Gasta menos memoria (no hay proceso aparte), pero corre con todos los permisos del usuario y un fallo grave puede cerrar SackSpace. Usa el mismo protocolo, así que el plugin no cambia.
 - **Si falla:** si el proceso se cae, SackSpace lo arranca otra vez una sola vez. Si vuelve a caerse, el panel dice «Se detuvo» hasta reiniciar SackSpace. Un plugin que no contesta en 5 s al arrancar se da por fallido.
 
 Ejemplo completo: `samples/DaysUntilIsolated`. Compílalo con `dotnet build samples/DaysUntilIsolated -c Release` y copia `plugin.json` y `DaysUntilIsolated.dll` (no `SackSpace.Core.dll`) a `plugins\DaysUntilIsolated\`.

@@ -86,6 +86,13 @@ public partial class PanelHost : UserControl
         if (Panel.HideTitle) foreach (var header in headers) header.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>The options changed: the widget applies them, or it is created again.</summary>
+    public void SettingsChanged()
+    {
+        if (_widget is ISettingsListener listener) listener.SettingsChanged();
+        else CreateWidget();
+    }
+
     public void DisposeWidget()
     {
         (_widget as IDisposable)?.Dispose();

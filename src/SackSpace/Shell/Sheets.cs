@@ -44,11 +44,24 @@ public abstract class SheetBase : Border
 /// <summary>"Añadir widget": every registered widget, and the panels hidden in this workspace.</summary>
 public sealed class GallerySheet : SheetBase
 {
+    // Rows of two, each as tall as its own taller card (a UniformGrid makes every row the tallest).
+    private readonly StackPanel _grid = new();
+    private readonly WrapPanel _chips = new() { Margin = new Thickness(0, 10, 0, 6) };
+    private readonly TextBlock _empty = Ui.Text(Loc.T("Ningún widget coincide."));
+    private WidgetCategory? _category;
+    private string _query = "";
+
     public GallerySheet(HostView host) : base(host, Glyphs.Add, Loc.T("Añadir widget"), 600)
     {
-        var grid = new UniformGrid { Columns = 2 };
-        foreach (var d in WidgetRegistry.All) grid.Children.Add(Card(d));
-        Body.Children.Add(grid);
+        var search = new TextBox { Style = Ui.Style("FieldTextBox"), MaxLength = 40 };
+        System.Windows.Automation.AutomationProperties.SetName(search, Loc.T("Buscar widgets"));
+        search.TextChanged += (_, _) => { _query = search.Text; Fill(); };
+        Body.Children.Add(Ui.WithPlaceholder(search, "Buscar widgets"));
+        Body.Children.Add(_chips);
+        _empty.Margin = new Thickness(2, 6, 0, 10);
+        Body.Children.Add(_empty);
+        Body.Children.Add(_grid);
+        Fill();
 
         var hidden = host.CurrentWorkspace?.Panels.Where(p => p.Hidden && host.Monitor.Owns(p.Monitor)).ToList() ?? [];
         if (hidden.Count == 0) return;
@@ -69,6 +82,38 @@ public sealed class GallerySheet : SheetBase
         }
     }
 
+    /// <summary>Category chips (only those with widgets) and the cards that pass the filter.</summary>
+    private void Fill()
+    {
+        var all = WidgetRegistry.All;
+        _chips.Children.Clear();
+        void Chip(string label, WidgetCategory? c)
+        {
+            var chip = Ui.Pill(label, () => { _category = c; Fill(); }, accent: _category == c);
+            chip.Margin = new Thickness(0, 0, 8, 8);
+            _chips.Children.Add(chip);
+        }
+        Chip(Loc.T("Todos"), null);
+        foreach (var c in all.Select(d => d.Category).Distinct().Order()) Chip(WidgetGallery.CategoryName(c), c);
+
+        _grid.Children.Clear();
+        var shown = all.Where(d => WidgetGallery.Matches(d, _category, _query)).ToList();
+        for (var i = 0; i < shown.Count; i += 2)
+        {
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            for (var c = 0; c < 2 && i + c < shown.Count; c++)
+            {
+                var card = Card(shown[i + c]);
+                Grid.SetColumn(card, c);
+                row.Children.Add(card);
+            }
+            _grid.Children.Add(row);
+        }
+        _empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private Button Card(WidgetDescriptor d)
     {
         var circle = new Grid { Width = 40, Height = 40, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top };
@@ -81,6 +126,15 @@ public sealed class GallerySheet : SheetBase
         texts.Children.Add(new TextBlock { Text = d.Name, Style = Ui.Style("Title") });
         texts.Children.Add(Ui.Text(d.Description, wrap: true));
         ((TextBlock)texts.Children[^1]).Margin = new Thickness(0, 3, 0, 0);
+        var tags = WidgetGallery.Tags(d).ToList();
+        if (WidgetRegistry.Origin(d.Id) is { } origin) tags.Insert(0, Loc.T("Extensión") + ": " + origin);
+        if (tags.Count > 0)
+        {
+            var line = Ui.Text(string.Join(" · ", tags), size: 11.5, wrap: true);
+            line.Margin = new Thickness(0, 6, 0, 0);
+            line.SetResourceReference(TextBlock.ForegroundProperty, "TextTertiaryBrush");
+            texts.Children.Add(line);
+        }
         var stack = new DockPanel();
         DockPanel.SetDock(circle, Dock.Left);
         stack.Children.Add(circle);
@@ -100,6 +154,7 @@ public sealed class GallerySheet : SheetBase
         };
         card.MouseEnter += (_, _) => face.SetResourceReference(BackgroundProperty, "PressedBrush");
         card.MouseLeave += (_, _) => face.SetResourceReference(BackgroundProperty, "HoverBrush");
+        System.Windows.Automation.AutomationProperties.SetName(card, d.Name);
         card.Click += (_, _) => { Host.CloseSheet(); Host.AddWidget(d); };
         return card;
     }
@@ -245,6 +300,6 @@ public sealed class WidgetSettingsSheet : SheetBase
     {
         _panel.Panel.Settings[key] = value;
         Host.Services.Session.MarkDirty();
-        _panel.CreateWidget();
+        _panel.SettingsChanged();
     }
 }
