@@ -51,6 +51,8 @@ internal sealed class DockManager : IDisposable
         _s.Governor.WindowsMayHaveChanged += IntelliHide;
         _s.Governor.Foreground += _ => _tracker?.ForegroundChanged();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Restart(_rebuild);
+        // Also sent when the work area changes (the taskbar moves, hides or comes back).
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => { if (_docks.Count > 0) Restart(_rebuild); };
         // A crash or a kill left the taskbar hidden: give it back before anything else.
         if (!Settings.Enabled || !Settings.HideTaskbar) RestoreTaskbar();
         _ = LoadGames();
@@ -93,7 +95,9 @@ internal sealed class DockManager : IDisposable
         var monitors = Interop.Monitors.All().Where(m => Settings.ShowsOn(m.Key, m.IsPrimary)).ToList();
         if (monitors.Count == 0 && Interop.Monitors.All().FirstOrDefault(m => m.IsPrimary) is { } primary) monitors.Add(primary);
         // Settings that change the window itself (edge, app bar, size) need new windows.
-        var layout = string.Join(",", monitors.Select(m => $"{m.Key}:{m.WorkArea.Left},{m.WorkArea.Top},{m.WorkArea.Right},{m.WorkArea.Bottom}:{m.Dpi}"))
+        // As an app bar the Dock shrinks the work area itself, and Windows tells it when to move.
+        var appBar = Settings.ReserveSpace && !Settings.AutoHide;
+        var layout = string.Join(",", monitors.Select(m => (m, Area: appBar ? m.Bounds : m.WorkArea)).Select(t => $"{t.m.Key}:{t.Area.Left},{t.Area.Top},{t.Area.Right},{t.Area.Bottom}:{t.m.Dpi}"))
             + $"|{Settings.Edge}|{Settings.ReserveSpace}|{Settings.AutoHide}";
         var rebuilt = false;
         if (layout != _built || force && _docks.Count != monitors.Count)
@@ -116,7 +120,8 @@ internal sealed class DockManager : IDisposable
         {
             dock.Build(windows, _games);
             if (!dock.IsVisible && !dock.Concealed && !_s.Governor.Fullscreen) dock.Show();
-            if (Settings.AutoHide && force) dock.Conceal();
+            if (!Settings.AutoHide || !force && !rebuilt) continue;
+            if (rebuilt) dock.Conceal(); else dock.ConcealSoon();
         }
     }
 

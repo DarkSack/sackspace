@@ -1,4 +1,4 @@
-# Fase 4: interfaz (en curso)
+# Fase 4: interfaz
 
 | Parte | Estado |
 |---|---|
@@ -7,14 +7,14 @@
 | Centro de personalización (Ajustes en páginas) | Hecho (ver abajo) |
 | Selector de temas y tokens del tema v2 | Hecho (ver abajo) |
 | Galería con filtros y PluginHost completo | Hecho (ver abajo) |
-| Release 0.6 | Pendiente: se publica solo cuando Sack lo pida |
+| Release 0.6 | Publicada como beta (`v0.6.0-beta.1`, 14-12-2026) |
 
 ## Dock 1.0
 
 Programado según [dock.md](dock.md). Código en `src/SackSpace/Dock/` (espacio de nombres `SackSpace.Docking`, porque `SackSpace.Dock` choca con `Dock.Top` de WPF).
 
 - `DockManager`: una `DockWindow` por pantalla elegida, la lista de ventanas compartida (`WindowTracker`), la barra de Windows, las vistas previas y los avisos con «Deshacer».
-- `DockWindow`: apps fijadas y abiertas, mini-widgets a la izquierda y a la derecha, separadores y búsqueda; los cuatro bordes; efecto `grow`, `magnify` (máximo 30 actualizaciones por segundo) o `none`; clic, clic central, menú contextual, arrastrar para reordenar o quitar, soltar archivos sobre un icono y punto de atención; auto-ocultar con franja de 2 px, `intelliHide`, ocultar con pantalla completa, `reserveSpace` como AppBar y el teclado con Ctrl+Alt+Shift+D.
+- `DockWindow`: apps fijadas y abiertas, mini-widgets a la izquierda y a la derecha, separadores y búsqueda; los cuatro bordes; efecto `grow`, `magnify` (máximo 30 actualizaciones por segundo) o `none`; clic, clic central, menú contextual, arrastrar para reordenar o quitar, soltar archivos sobre un icono y punto de atención; auto-ocultar con una franja en el borde, `intelliHide`, ocultar con pantalla completa, `reserveSpace` como AppBar y el teclado con Ctrl+Alt+Shift+D.
 - `hideTaskbar` guarda el estado previo en `dock-taskbar.json` y lo devuelve al salir, al apagar el Dock o, tras un cierre forzado, en el siguiente arranque.
 - Mini-widgets: Reloj, Monitor del sistema, Multimedia, Clima y Temporizador (`Widgets/DockMinis.cs`). El desplegable usa la vista de panel. El resto de widgets con superficie Dock en su descriptor siguen solo en panel: `WidgetRegistry.ForDock` solo ofrece los que tienen `IWidgetSurfaces`.
 - Los widgets del Dock guardan sus opciones en la entrada (`DockEntry.Settings`); el temporizador del Dock también avisa al terminar.
@@ -30,7 +30,7 @@ Con una instancia aparte (`--data`) y UI Automation, sin ratón:
 - Añadir Monitor del sistema y un separador desde Ajustes.
 - Auto-ocultar: se esconde y deja la franja; Ctrl+Alt+Shift+D (WM_HOTKEY enviado a la ventana de atajos) lo devuelve; Esc lo esconde otra vez.
 
-Sin probar: arrastrar, el menú contextual, la vista previa y soltar archivos (necesitan el ratón), `reserveSpace` y `hideTaskbar` en el equipo real, y los escalados de 125 % y 150 %.
+Lo que necesita ratón (arrastrar, menú contextual, vista previa, soltar archivos), `reserveSpace` y `hideTaskbar` lo cubre `tests/SackSpace.Interfaz`, que solo corre en GitHub Actions (`interfaz.yml`). Sin probar: los escalados de 125 % y 150 %.
 
 ### Memoria
 

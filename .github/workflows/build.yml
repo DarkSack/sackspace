@@ -26,9 +26,9 @@ jobs:
       SIGNPATH_PROJECT: sackspace
       SIGNPATH_POLICY: test-signing # shortcut: switch v* tags to release-signing once SignPath Foundation approves
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -82,7 +82,7 @@ jobs:
         run: ./sign.ps1 -File (Get-ChildItem dist -Filter 'SackSpace-Setup-*.exe' | Select-Object -First 1).FullName -Configuration installer
 
       - name: Subir el instalador final
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SackSpace
           path: dist/SackSpace-Setup-*.exe

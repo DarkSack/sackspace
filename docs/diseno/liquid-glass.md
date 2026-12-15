@@ -18,7 +18,7 @@ El Centro de personalización (en Windows 11 22H2+) usa Mica de verdad (`DwmSetW
 | Nivel | Superficie | Sombra (horneada) | Opacidad del tinte |
 |---|---|---|---|
 | 0 | Paneles del escritorio | radio 24, desplazamiento 6, 22 % | la del tema |
-| 1 | Dock | radio 28, desplazamiento 8, 28 % | tema + 0,05 |
+| 1 | Dock | radio 28, desplazamiento 8, 28 % | tema + 0,05; con cristal en vivo, la mínima que se lee (dock.md, «Material») |
 | 2 | Desplegables y menús | radio 32, desplazamiento 12, 32 % | tema + 0,12 |
 | 3 | Hojas y Centro de personalización | radio 40, desplazamiento 16, 36 % | tema + 0,18 |
 

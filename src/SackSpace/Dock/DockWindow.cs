@@ -114,7 +114,8 @@ internal sealed class DockWindow : Window
         KeyboardNavigation.SetDirectionalNavigation(_row, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetTabNavigation(_row, KeyboardNavigationMode.Cycle);
 
-        _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); if (CanHide()) Conceal(); };
+        // Something still holds it (a menu, the window cards, a drag): look again, because leaving those tells nobody here.
+        _hideTimer.Tick += (_, _) => { if (IsMouseOver || CanHide()) _hideTimer.Stop(); if (CanHide()) Conceal(); };
         _flashTimer.Tick += (_, _) =>
         {
             foreach (var c in _cells.Where(c => c.Dot?.Tag is true)) c.Dot!.Opacity = c.Dot.Opacity > 0.5 ? 0.25 : 1;
@@ -976,6 +977,9 @@ internal sealed class DockWindow : Window
     public Native.RECT Bounds => Native.GetWindowRect(_hwnd, out var r) ? r : default;
 
     private bool CanHide() => !_menuOpen && _popover is not { IsOpen: true } && !IsMouseOver && !_manager.PreviewHovered && _dragging is null && !IsKeyboardFocusWithin;
+
+    /// <summary>Auto-hide after a change made from the Dock itself: goes once the pointer is elsewhere, not from under it.</summary>
+    public void ConcealSoon() { if (!_concealed) _hideTimer.Start(); }
 
     /// <summary>Slides to the edge and hides; the edge strip brings it back.</summary>
     public void Conceal()

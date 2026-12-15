@@ -1,6 +1,6 @@
-# Diseño de SackSpace 0.6+ (Fase 1)
+# Diseño de SackSpace 0.6+
 
-Especificación de lo que se construye en las fases 3 a 5 del plan de evolución. Nada de esto está programado todavía. Cada documento dice qué se hace, con qué API de Windows y qué queda fuera.
+Especificación con la que se construyeron las fases 3 a 6 del plan de evolución, ya programadas. Cada documento dice qué se hace, con qué API de Windows y qué queda fuera.
 
 | Documento | Qué define |
 |---|---|
@@ -10,7 +10,9 @@ Especificación de lo que se construye en las fases 3 a 5 del plan de evolución
 | [perfiles.md](perfiles.md) | Exportar e importar la configuración y cómo se reparten las pantallas |
 | [adr-0001-dock.md](adr-0001-dock.md) | Fase 2: medición del prototipo del Dock y la decisión técnica |
 | [fase3.md](fase3.md) | Fase 3: qué está hecho del núcleo, con la medición del índice |
-| [fase4.md](fase4.md) | Fase 4: el Dock 1.0 (hecho, probado y medido) y lo que falta de la interfaz |
+| [fase4.md](fase4.md) | Fase 4: el Dock, el Centro de personalización, el tema v2 y la galería |
+| [fase5.md](fase5.md) | Fase 5: los widgets nuevos |
+| [fase6.md](fase6.md) | Fase 6: memoria, arranque y wizard |
 
 ## Decisiones tomadas (13-dic-2026)
 

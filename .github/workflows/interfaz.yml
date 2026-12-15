@@ -1,0 +1,71 @@
+# Uses SackSpace like a person would: a real pointer, real clicks and drags, on clean machines
+# (tests/SackSpace.Interfaz). Nothing here runs on a developer's PC.
+#   windows-2025: the same shell as Windows 11 24H2, with live glass.
+#   windows-2022: build 20348, older than Windows 11: no live glass, the closest there is to Windows 10.
+# By hand (Actions › Pruebas de interfaz › Run workflow) or by pushing to the branch pruebas-interfaz.
+name: Pruebas de interfaz
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pruebas-interfaz]
+
+permissions:
+  contents: read
+
+jobs:
+  interfaz:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Exe y wizard
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          ./publish.ps1
+
+      - name: Instalar y arrancar
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'SackSpace-Setup-*.exe' | Select-Object -First 1
+          $p = Start-Process $setup.FullName '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "El wizard salió con $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\SackSpace\SackSpace.exe"
+          if (-not (Test-Path $exe)) { throw 'No quedó instalado' }
+          Get-Process SackSpace -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Usar el Dock con el puntero
+        shell: pwsh
+        run: |
+          dotnet publish tests/SackSpace.Interfaz -c Release -o "$env:RUNNER_TEMP/interfaz" --nologo -v q
+          $p = Start-Process "$env:RUNNER_TEMP/interfaz/SackSpace.Interfaz.exe" "$env:LOCALAPPDATA\Programs\SackSpace\SackSpace.exe", "$env:RUNNER_TEMP/resultado" -PassThru -Wait
+          $report = "$env:RUNNER_TEMP/resultado/resultado.md"
+          if (Test-Path $report) { Get-Content $report; Get-Content $report >> $env:GITHUB_STEP_SUMMARY }
+          if ($p.ExitCode -ne 0) { throw "Hay pruebas que fallan (código $($p.ExitCode))" }
+
+      - name: Desinstalar
+        if: always()
+        shell: pwsh
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\SackSpace"
+          $p = Start-Process "$folder\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          Start-Sleep 3
+          if (Test-Path "$folder\SackSpace.exe") { throw 'El exe sigue ahí' }
+          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).SackSpace) { throw 'Sigue arrancando con Windows' }
+
+      - name: Subir las capturas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: interfaz-${{ matrix.os }}
+          path: ${{ runner.temp }}/resultado
