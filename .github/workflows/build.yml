@@ -33,6 +33,20 @@ jobs:
         shell: pwsh
         run: ./publish.ps1 -NoInstaller
 
+      # Memory once settled, with a fresh data folder (the default workspaces). Measured on the
+      # PC that writes this: 72 MB private (86 MB without the GC after startup). Fails above 110 MB;
+      # if the runner cannot show windows there is no report, and that only warns.
+      - name: Banco de memoria
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'memoria.json'
+          $p = Start-Process dist/SackSpace.exe -ArgumentList '--data', (Join-Path $env:RUNNER_TEMP 'datos'), '--memory', $report -PassThru
+          if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force }
+          if (-not (Test-Path $report)) { "::warning::Sin informe de memoria (¿el runner no muestra ventanas?)"; exit 0 }
+          $m = Get-Content $report | ConvertFrom-Json
+          "| Privada | Conjunto de trabajo | Gestionada | Arranque |`n|---|---|---|---|`n| $($m.privateMB) MB | $($m.workingSetMB) MB | $($m.managedMB) MB | $($m.startupMs) ms |" >> $env:GITHUB_STEP_SUMMARY
+          if ($m.privateMB -gt 110) { "::error::SackSpace usa $($m.privateMB) MB privados a los 20 s (límite 110)"; exit 1 }
+
       # Signing goes straight to the SignPath REST API (PowerShell module), not through the
       # GitHub connector: the connector needs the predefined GitHub.com trusted build system,
       # which the free trial does not offer. The artifact configurations expect a zip.

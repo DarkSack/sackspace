@@ -34,6 +34,7 @@
     <!-- Uncompressed: the assemblies are mapped from the exe instead of unpacked into memory (measured 69 MB vs 152 MB in use; 190 MB vs 78 MB on disk). -->
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
+    <!-- No ReadyToRun: measured 3.1 s vs 3.9 s to start, but +11 MB private and +59 MB on disk; memory matters more here. -->
   </PropertyGroup>
 
   <ItemGroup>

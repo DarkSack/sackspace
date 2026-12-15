@@ -22,7 +22,8 @@ namespace SackSpace;
 /// <summary>
 /// Startup and the wiring between services. Arguments:
 /// --data DIR (another data folder, for tests), --snapshot DIR (render every workspace
-/// to PNG and exit), --autostart (started by Windows).
+/// to PNG and exit), --memory FILE (write startup time and memory once settled, as JSON, and exit),
+/// --autostart (started by Windows).
 /// </summary>
 public partial class App : Application
 {
@@ -45,6 +46,7 @@ public partial class App : Application
         var data = Path.GetFullPath(Arg("--data") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SackSpace"));
         var snapshot = Arg("--snapshot");
         var bench = e.Args.Contains("--bench");
+        var memoryReport = Arg("--memory");
         Directory.CreateDirectory(data);
         Log.Init(data);
 
@@ -158,13 +160,27 @@ public partial class App : Application
         ListenForSecondLaunch();
         SessionEnding += (_, _) => s.Session.Flush();
 
+        var startedAt = DateTime.Now;
         // One line for problem reports: how heavy SackSpace is once settled.
         var memoryCheck = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         memoryCheck.Tick += (_, _) =>
         {
             memoryCheck.Stop();
+            // Startup garbage (config parsing, icons, first layouts) is dead by now: give it back to Windows once.
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
             using var me = System.Diagnostics.Process.GetCurrentProcess();
-            Log.Info($"Memoria a los 20 s: gestionada {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB, privada {me.PrivateMemorySize64 >> 20} MB");
+            var started = (int)(startedAt - me.StartTime).TotalMilliseconds;
+            Log.Info($"Memoria a los 20 s: gestionada {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB, privada {me.PrivateMemorySize64 >> 20} MB; arranque {started} ms");
+            if (memoryReport is null) return;
+            File.WriteAllText(memoryReport, System.Text.Json.JsonSerializer.Serialize(new
+            {
+                privateMB = me.PrivateMemorySize64 >> 20,
+                workingSetMB = me.WorkingSet64 >> 20,
+                managedMB = GC.GetGCMemoryInfo().HeapSizeBytes >> 20,
+                startupMs = started,
+            }));
+            Quit();
         };
         memoryCheck.Start();
 
