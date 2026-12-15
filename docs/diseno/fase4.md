@@ -46,7 +46,7 @@ El Dock suma unos 4 MB privados; el presupuesto era de 15 MB. En reposo no corre
 ### Pendiente del Dock
 
 - ~~Windows Terminal sale como «Windows Terminal Host» y Steam como «Steam Client WebHelper»~~ Arreglado: si la ventana no da AUMID se pide al proceso (`GetApplicationUserModelId`, apps empaquetadas como Terminal), y un proceso «…helper» dentro de la carpeta de su padre cuenta como el padre (`HelperProcess`, Steam, Electron, CEF). Comprobado con los procesos reales de este PC.
-- Cambiar de escritorio virtual no manda mensaje del shell: la lista se rehace cuando pasa al frente una ventana que no estaba (atajo anotado en `WindowTracker`).
+- Cambiar de escritorio virtual no manda mensaje del shell. Con cada ventana que pasa al frente (o ninguna, en un escritorio vacío) se mira si alguna de la lista ya está en otro escritorio (`IsWindowOnCurrentVirtualDesktop`, documentada) y entonces se rehace. Sin probar cambiando de escritorio de verdad.
 
 ## Centro de personalización
 

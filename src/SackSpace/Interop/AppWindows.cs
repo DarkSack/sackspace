@@ -37,6 +37,14 @@ internal static class AppWindows
         return here || !onlyThisDesktop;
     }
 
+    /// <summary>False only when Windows says the window is on another virtual desktop.</summary>
+    public static bool OnCurrentDesktop(IntPtr h)
+    {
+        if (Desktops.Value is not { } d) return true;
+        try { return d.IsWindowOnCurrentVirtualDesktop(h, out var on) != 0 || on; }
+        catch (COMException) { return true; }
+    }
+
     /// <summary>The window's AppUserModelID (Store apps, and desktop apps that set one); null when it has none.</summary>
     public static string? AppUserModelId(IntPtr hwnd)
     {

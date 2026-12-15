@@ -55,9 +55,13 @@ public sealed class WindowTracker : IDisposable
         if (msg != _shellMessage) return IntPtr.Zero;
         var code = (int)wParam.ToInt64();
         var target = lParam;
-        // shortcut: a switch of virtual desktop sends no shell message; a window we did not list coming
-        // to the front is the sign, so everything is listed again. Upgrade: IVirtualDesktopNotification (undocumented).
-        if (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED && target != IntPtr.Zero && !_windows.ContainsKey(target) && AppWindows.IsAppWindow(target))
+        // A switch of virtual desktop sends no shell message, but some window comes to the front (or none, on an
+        // empty desktop): a window we did not list, or one of ours now on another desktop, means list again.
+        // One IsWindowOnCurrentVirtualDesktop per listed window and activation; the undocumented
+        // IVirtualDesktopNotification would avoid even that.
+        if (code is HSHELL_WINDOWACTIVATED or HSHELL_RUDEAPPACTIVATED
+            && ((target != IntPtr.Zero && !_windows.ContainsKey(target) && AppWindows.IsAppWindow(target))
+                || (_onlyThisDesktop && _windows.Keys.Any(h => !AppWindows.OnCurrentDesktop(h)))))
         {
             _flashing.Remove(target);
             Refresh();

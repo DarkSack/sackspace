@@ -14,6 +14,14 @@ Medido el 14-12-2026 en el PC de Sack (Ryzen, RX 6600, 3 pantallas) con `SackSpa
 - **ReadyToRun:** arranca un poco antes, pero gasta 11 MB más y pesa 59 MB más. Queda apagado: SackSpace arranca una vez con Windows y se queda abierto.
 - **CI:** el paso «Banco de memoria» de `build.yml` hace la misma medida y falla por encima de 110 MB privados. Si el runner no puede mostrar ventanas, solo avisa.
 
+## Wizard 0.6.0
+
+- `publish.ps1` deja el exe en `dist\exe\SackSpace.exe`: el Norton del PC de Sack bloquea escribir justo `dist\SackSpace.exe`, y el wizard no se podía compilar allí.
+- Idiomas: español, inglés y portugués (Brasil), también las tareas.
+- Al desinstalar quita siempre el inicio con Windows (aunque lo encendiera la app y no el wizard) y pregunta si borrar `%LOCALAPPDATA%\SackSpace` (por defecto «No»; en silencio no borra nada).
+- Condiciones y privacidad al día: Twitch, Noticias, IP pública, plugins de terceros, índice de archivos, portapapeles y Dock.
+- Probado con una copia del `.iss` con otro AppId, carpeta, valor de inicio y carpeta de datos: instalar y desinstalar en silencio, y desinstalar con ventanas pulsando «Sí» por UIA (borró solo la carpeta de prueba).
+
 ## Sin hacer
 
 - Probar en Windows 10 y en un Windows 11 limpio (solo hay este PC, con Windows 11 28000).
