@@ -2,6 +2,8 @@
 # (repository variable SIGNPATH_ORGANIZATION_ID and secret SIGNPATH_API_TOKEN), the exe
 # is signed before it goes into the wizard, and then the wizard itself is signed.
 # Only v* tags are signed: the SignPath trial has a yearly size quota and the exe is ~190 MB.
+# Tags with a dash (v0.6.0-beta.1) are betas: not signed, and their Release is a pre-release,
+# which the app's update check never offers.
 # A v* tag also creates a draft Release with the signed wizard.
 name: Compilar y firmar
 
@@ -19,7 +21,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && startsWith(github.ref, 'refs/tags/v') }}
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
       SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
       SIGNPATH_PROJECT: sackspace
       SIGNPATH_POLICY: test-signing # shortcut: switch v* tags to release-signing once SignPath Foundation approves
@@ -94,4 +96,5 @@ jobs:
         run: |
           $setup = Get-ChildItem dist -Filter 'SackSpace-Setup-*.exe' | Select-Object -First 1
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
-          gh release create $env:GITHUB_REF_NAME $setup.FullName --draft --title "SackSpace $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "SHA-256 del instalador: ``$hash``"
+          $beta = if ($env:GITHUB_REF_NAME.Contains('-')) { @('--prerelease') } else { @() }
+          gh release create $env:GITHUB_REF_NAME $setup.FullName --draft @beta --title "SackSpace $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "SHA-256 del instalador: ``$hash``"
