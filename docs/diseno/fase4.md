@@ -8,6 +8,7 @@
 | Selector de temas y tokens del tema v2 | Hecho (ver abajo) |
 | Galería con filtros y PluginHost completo | Hecho (ver abajo) |
 | Release 0.6 | Publicada como beta (`v0.6.0-beta.1`, 14-12-2026) |
+| Release 1.0 | Publicada (`v1.0.0`, 15-12-2026) |
 
 ## Dock 1.0
 
