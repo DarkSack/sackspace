@@ -73,11 +73,10 @@ SackSpace es gratis y de código abierto, con [licencia MIT](LICENSE). Si public
 
 ## Code signing policy
 
-Las versiones publicadas hasta ahora no llevan una firma que Windows reconozca. Cada Release trae el SHA-256 de su instalador para comprobar la descarga. La idea es firmarlas con SignPath Foundation, si acepta el proyecto; esta sección dirá cuándo.
+Las versiones publicadas hasta ahora no llevan una firma que Windows reconozca. Cada Release trae el SHA-256 de su instalador para comprobar la descarga. Cuando haya un certificado de verdad, esta sección dirá cuál.
 
 - Los instaladores oficiales se compilan en GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml)) a partir del código de este repositorio; con firma, primero se firma `SackSpace.exe` y luego el instalador que lo contiene. Solo se firmará lo que salga de ese workflow.
 - Autores y revisores (committers and reviewers): [DarkSack](https://github.com/DarkSack).
 - Aprobación de cada firma (approvers): [DarkSack](https://github.com/DarkSack).
-- Todos usan verificación en dos pasos en GitHub y en SignPath.
 
 **Privacidad.** SackSpace no envía nada a otros sistemas salvo lo que pides tú: el widget de Clima (la ciudad que escribas, a Open-Meteo), el de Uso de IA (tu sesión de Claude Code, a Anthropic), el de Twitch (a Twitch, tras iniciar sesión), el de Noticias (a las fuentes que escribas), la IP pública si la activas (a api.ipify.org), los plugins de terceros que actives y la búsqueda diaria de actualizaciones (pregunta a api.github.com por la última versión; se apaga en Personalizar › General). Detalles en [installer/LICENCIA.txt](installer/LICENCIA.txt).
