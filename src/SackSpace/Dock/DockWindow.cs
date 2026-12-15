@@ -1072,6 +1072,7 @@ internal sealed class DockWindow : Window
         var d = new DockNative.APPBARDATA { cbSize = Marshal.SizeOf<DockNative.APPBARDATA>(), hWnd = _hwnd, uCallbackMessage = (uint)_appBarMessage };
         DockNative.SHAppBarMessage(DockNative.ABM_NEW, ref d);
         _appBar = true;
+        _manager.NoteAppBar(_hwnd, true);
         SetAppBarPos(w, h);
     }
 
@@ -1094,8 +1095,8 @@ internal sealed class DockWindow : Window
     private void RemoveAppBar()
     {
         if (!_appBar) return;
-        var d = new DockNative.APPBARDATA { cbSize = Marshal.SizeOf<DockNative.APPBARDATA>(), hWnd = _hwnd };
-        DockNative.SHAppBarMessage(DockNative.ABM_REMOVE, ref d);
+        DockNative.RemoveAppBar(_hwnd);
+        _manager.NoteAppBar(_hwnd, false);
         _appBar = false;
         _band = null;
     }

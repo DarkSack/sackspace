@@ -42,8 +42,9 @@ public sealed class ActivityGovernor
         };
         _onWinEvent = (_, evt, hwnd, _, _, _, _) =>
         {
-            if (evt == Native.EVENT_SYSTEM_FOREGROUND) Foreground?.Invoke(hwnd);
-            WindowsMayHaveChanged?.Invoke();
+            if (evt != Native.EVENT_SYSTEM_FOREGROUND) { WindowsMayHaveChanged?.Invoke(); return; }
+            Foreground?.Invoke(hwnd);
+            Check(); // a game came or went: no need to wait for the timer
         };
         // Out of context: delivered through this thread's message loop, no DLL injected anywhere.
         Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _onWinEvent, 0, 0, Native.WINEVENT_OUTOFCONTEXT);

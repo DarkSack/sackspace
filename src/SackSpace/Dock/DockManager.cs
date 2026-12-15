@@ -39,6 +39,7 @@ internal sealed class DockManager : IDisposable
 
     private DockSettings Settings => _s.Session.Config.Dock;
     private string TaskbarFile => Path.Combine(_s.DataFolder, "dock-taskbar.json");
+    private string AppBarFile => Path.Combine(_s.DataFolder, "dock-appbar.json");
 
     public DockManager(AppServices services)
     {
@@ -56,6 +57,7 @@ internal sealed class DockManager : IDisposable
         // Also sent when the work area changes (the taskbar moves, hides or comes back).
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => { if (_docks.Count > 0) Restart(_rebuild); };
         // A crash or a kill left the taskbar hidden: give it back before anything else.
+        FreeDeadAppBars();
         if (!Settings.Enabled || !Settings.HideTaskbar) RestoreTaskbar();
         _ = LoadGames();
     }
@@ -200,6 +202,34 @@ internal sealed class DockManager : IDisposable
             var covered = has && r.Left < b.Right && r.Right > b.Left && r.Top < b.Bottom && r.Bottom > b.Top;
             if (covered) d.Conceal(); else d.Reveal();
         }
+    }
+
+    // ── Reserved space (reserveSpace) ─────────────────────────
+
+    private readonly HashSet<long> _appBars = [];
+
+    /// <summary>Notes which windows hold reserved space: older Windows keep a killed app's strip until someone removes it.</summary>
+    public void NoteAppBar(IntPtr hwnd, bool on)
+    {
+        if (on) _appBars.Add(hwnd); else _appBars.Remove(hwnd);
+        try
+        {
+            if (_appBars.Count == 0) File.Delete(AppBarFile);
+            else File.WriteAllText(AppBarFile, JsonSerializer.Serialize(_appBars));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Dock: no se pudo anotar el espacio reservado", ex); }
+    }
+
+    /// <summary>Gives back the space a SackSpace that was killed had reserved.</summary>
+    private void FreeDeadAppBars()
+    {
+        if (!File.Exists(AppBarFile)) return;
+        try
+        {
+            foreach (var hwnd in JsonSerializer.Deserialize<long[]>(File.ReadAllText(AppBarFile)) ?? []) DockNative.RemoveAppBar((IntPtr)hwnd);
+            File.Delete(AppBarFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { Log.Warn("Dock: no se pudo liberar el espacio reservado", ex); }
     }
 
     // ── Taskbar (hideTaskbar) ─────────────────────────────────

@@ -104,19 +104,6 @@ internal static class Win
     /// <summary>What Windows tells apps about full screen: 2, 3 and 4 mean someone fills the screen.</summary>
     public static int NotificationState() { SHQueryUserNotificationState(out var s); return s; }
 
-    public static void RemoveAppBar(IntPtr h)
-    {
-        var d = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = h };
-        SHAppBarMessage(1, ref d);
-    }
-
-    public static void AddAndRemoveAppBar(IntPtr h)
-    {
-        var d = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = h, uCallbackMessage = 0x8001 };
-        SHAppBarMessage(0, ref d);
-        RemoveAppBar(h);
-    }
-
     public static int TaskbarState()
     {
         var d = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>() };

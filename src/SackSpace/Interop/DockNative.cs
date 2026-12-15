@@ -25,6 +25,12 @@ internal static class DockNative
     [DllImport("shell32.dll")]
     public static extern IntPtr SHAppBarMessage(int message, ref APPBARDATA data);
 
+    public static void RemoveAppBar(IntPtr hwnd)
+    {
+        var d = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = hwnd };
+        SHAppBarMessage(ABM_REMOVE, ref d);
+    }
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);

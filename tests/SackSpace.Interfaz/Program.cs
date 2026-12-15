@@ -297,16 +297,15 @@ internal static class Program
             Win.ShowWindow(w.Handle, 9);
             return ok;
         });
-        var dead = DockWindow()!.Handle;
         Stop();
         Check("Y Windows recupera el espacio aunque se cierre a la fuerza", () =>
         {
             if (Until(() => Win.WorkArea() == before, 8)) return true;
-            Win.RemoveAppBar(dead);
-            var removed = Until(() => Win.WorkArea() == before, 3);
-            if (!removed) Win.AddAndRemoveAppBar(Win.Titled("App B")!.Handle);
-            _detail = $"no lo recupera solo; quitando la barra muerta: {removed}; con una barra nueva que se va: {Until(() => Win.WorkArea() == before, 3)}";
-            return false;
+            // The older build does not do it by itself: there SackSpace does when it opens again.
+            Start(_ => { });
+            var again = Until(() => Win.WorkArea() == before, 8);
+            _detail = $"no lo recupera solo; al volver a abrir SackSpace: {again}";
+            return again && Environment.OSVersion.Version.Build < 22000;
         });
     }
 
@@ -337,9 +336,10 @@ internal static class Program
     private static void Accessibility()
     {
         Start(_ => { });
-        Check("Contraste alto: sigue en pie y cambia en vivo", () => { Win.HighContrast(true); Thread.Sleep(4000); return !_app!.HasExited && DockShown; });
+        Check("Contraste alto: sigue en pie y cambia en vivo", () => { Win.HighContrast(true); Thread.Sleep(4000); return Until(() => DockShown, 5) && !_app!.HasExited; });
         Win.HighContrast(false);
         Thread.Sleep(3000);
+        Check("Y vuelve al quitar el contraste alto", () => Until(() => DockShown, 5) && !_app!.HasExited);
         using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) key.SetValue("EnableTransparency", 0);
         Start(_ => { });
         Check("Sin efectos de transparencia", () => DockShown);
