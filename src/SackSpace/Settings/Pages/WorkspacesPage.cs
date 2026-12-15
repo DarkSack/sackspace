@@ -27,7 +27,7 @@ public sealed partial class SettingsWindow
         Heading(Loc.T("Espacios"), Loc.T("Cada espacio guarda sus propios paneles, accesos y notas. Cambia con las pestañas de arriba, la rueda del ratón sobre ellas o los atajos."));
         if (_workspaceMonitor is null || !Config.Displays.ContainsKey(_workspaceMonitor)) _workspaceMonitor = _s.Hosts.PrimaryView?.Monitor.Key;
         if (_workspaceMonitor is null) return;
-        var modes = new WrapPanel();
+        var modes = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         foreach (var (text, own) in new[] { ("Lista compartida", false), ("Lista propia por pantalla", true) })
         {
             var mode = Ui.Pill(Loc.T(text), () =>
@@ -91,7 +91,7 @@ public sealed partial class SettingsWindow
                 menu.IsOpen = true;
             };
 
-            var name = new TextBox { Style = Ui.Style("FieldTextBox"), Text = ws.Name, Width = 220, MaxLength = 24 };
+            var name = new TextBox { Style = Ui.Style("FieldTextBox"), Text = ws.Name, Width = 220, MaxLength = 24, HorizontalAlignment = HorizontalAlignment.Left };
             name.TextChanged += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text)) return;
@@ -106,7 +106,7 @@ public sealed partial class SettingsWindow
                     Notify(ChangeKind.WorkspaceList | ChangeKind.Appearance);
                     Refresh();
                 }));
-            var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            var middle = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 440 };
             middle.Children.Add(name);
             middle.Children.Add(colors);
             middle.Children.Add(Automatic(ws));
@@ -237,9 +237,9 @@ public sealed partial class SettingsWindow
 
         var apps = new TextBox
         {
-            Style = Ui.Style("FieldTextBox"), Text = string.Join(", ", ws.Apps ?? []), Width = 440, MaxHeight = 120,
+            Style = Ui.Style("FieldTextBox"), Text = string.Join(", ", ws.Apps ?? []), MaxHeight = 120,
             TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 0),
         };
         apps.TextChanged += (_, _) =>
         {

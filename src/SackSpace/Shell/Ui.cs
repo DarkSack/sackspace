@@ -184,7 +184,9 @@ public static class Ui
             IsHitTestVisible = false,
             FontSize = box.FontSize,
             Padding = box.Padding,
-            Margin = new Thickness(2, 0, 0, 0),
+            // The box's own margin too, or the hint sits off its centre.
+            Margin = new Thickness(box.Margin.Left + 2, box.Margin.Top, box.Margin.Right, box.Margin.Bottom),
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = box.VerticalContentAlignment == VerticalAlignment.Top ? VerticalAlignment.Top : VerticalAlignment.Center,
         };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextTertiaryBrush");
