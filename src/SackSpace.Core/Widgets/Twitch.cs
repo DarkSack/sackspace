@@ -31,10 +31,10 @@ public sealed record TwitchToken(string Access, string Refresh, DateTimeOffset E
 public static class Twitch
 {
     /// <summary>
-    /// The SackSpace app registered on dev.twitch.tv (client type "Public"). Empty until it
-    /// is registered; the widget then asks for a Client ID of the user's own app.
+    /// The SackSpace app registered on dev.twitch.tv (client type "Public"). Client IDs are
+    /// public by design; a Client ID in the panel's options takes its place.
     /// </summary>
-    public const string DefaultClientId = "";
+    public const string DefaultClientId = "o73yyau6sxwjftg3gntl8z3ku7gjy3";
 
     /// <summary>Change the title and category; read who follows.</summary>
     public const string Scopes = "channel:manage:broadcast moderator:read:followers";

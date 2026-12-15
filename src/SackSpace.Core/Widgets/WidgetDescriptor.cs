@@ -167,7 +167,7 @@ public static class BuiltInWidgets
         ]) { Category = WidgetCategory.Entertainment, Surfaces = WidgetSurface.Panel, Permissions = WidgetPermission.Processes },
         new(Twitch, Loc.T("Twitch"), Loc.T("Tu canal: si estás en directo, espectadores, seguidores y los nuevos, y el título y la categoría para cambiarlos desde aquí. Se conecta con un código en twitch.tv/activate; usa internet."), Glyphs.Broadcast, 360, 330, 260, 170,
         [
-            new("clientId", Loc.T("Client ID de tu app de Twitch (solo si SackSpace no trae uno)"), WidgetSettingKind.Text, ""),
+            new("clientId", Loc.T("Client ID de tu propia app de Twitch (opcional)"), WidgetSettingKind.Text, ""),
         ]) { Category = WidgetCategory.Integrations, Surfaces = WidgetSurface.Panel | WidgetSurface.Dock, Permissions = WidgetPermission.Internet | WidgetPermission.Accounts },
         new(Clipboard, Loc.T("Portapapeles"), Loc.T("Lo último que copiaste (textos y archivos); un clic lo vuelve a copiar para pegarlo. Solo en memoria: se borra al cerrar SackSpace y no guarda lo que los gestores de contraseñas marcan como privado."), Glyphs.Document, 340, 320, 220, 150,
         [

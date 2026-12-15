@@ -88,13 +88,6 @@ public sealed class TwitchWidget : DockPanel, IDisposable
     {
         _body.Children.Clear();
         _body.Children.Add(Ui.Text(Loc.T("Conecta tu canal para ver si estás en directo, tus espectadores y seguidores, y cambiar el título y la categoría desde aquí."), wrap: true));
-        if (ClientId.Length == 0)
-        {
-            var hint = Ui.Text(Loc.T("Falta el Client ID de una app de Twitch: créala en dev.twitch.tv/console (tipo «Público», URL http://localhost) y pégalo en las opciones de este panel."), wrap: true);
-            hint.Margin = new Thickness(0, 8, 0, 0);
-            _body.Children.Add(hint);
-            return;
-        }
         var connect = Ui.Pill(Loc.T("Conectar con Twitch"), () => _ = SignInAsync(), accent: true);
         connect.Margin = new Thickness(0, 12, 0, 0);
         connect.HorizontalAlignment = HorizontalAlignment.Left;
