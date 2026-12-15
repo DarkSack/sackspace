@@ -118,7 +118,7 @@
 "Abrir la carpeta": "Abrir a pasta",
 "Empezar de cero": "Começar do zero",
 "Restablecer SackSpace": "Restaurar o SackSpace",
-"Vuelve a los cuatro espacios de ejemplo y a los ajustes de fábrica. Exporta una copia antes si quieres guardar lo tuyo.": "Volta aos quatro espaços de exemplo e às configurações de fábrica. Exporte uma cópia antes se quiser guardar o que é seu.",
+"Vuelve a los cuatro espacios de ejemplo y a los ajustes de fábrica. Exporta un perfil antes si quieres guardar lo tuyo.": "Volta aos quatro espaços de exemplo e às configurações de fábrica. Exporte um perfil antes se quiser guardar o que é seu.",
 "Restablecer": "Restaurar",
 "¿Seguro? Pulsa otra vez": "Certeza? Clique de novo",
 "Ese archivo no es una copia válida de SackSpace.": "Esse arquivo não é uma cópia válida do SackSpace.",
@@ -635,5 +635,18 @@
 "Ventanas abiertas": "Janelas abertas",
 "Widget a la derecha": "Widget à direita",
 "Widget a la izquierda": "Widget à esquerda",
-"Windows no lo deja a otras apps": "O Windows não deixa outros apps"
+"Windows no lo deja a otras apps": "O Windows não deixa outros apps",
+"Centro de personalización": "Central de personalização",
+"Claros": "Claros",
+"Oscuros": "Escuros",
+"Cristal de noche": "Vidro noturno",
+"Para añadir un widget, haz clic derecho en un panel, elige «Editar el diseño» y pulsa «Añadir widget». Aquí se activan los de terceros.": "Para adicionar um widget, clique com o botão direito num painel, escolha «Editar o layout» e toque em «Adicionar widget». Aqui se ativam os de terceiros.",
+"Perfiles": "Perfis",
+"Personalizar": "Personalizar",
+"Personalizar SackSpace": "Personalizar o SackSpace",
+"Sólido": "Sólido",
+"Un perfil es un archivo .sackspace con tus espacios, paneles, tema, fondo y Dock, para llevarlos a otro PC o guardar una copia. No lleva contraseñas ni sesiones.": "Um perfil é um arquivo .sackspace com seus espaços, painéis, tema, fundo e Dock, para levá-los a outro PC ou guardar uma cópia. Não leva senhas nem sessões.",
+"Widgets": "Widgets",
+"Windows tiene apagados los efectos de transparencia: SackSpace usa el material sólido, sin cristal.": "O Windows está com os efeitos de transparência desligados: o SackSpace usa o material sólido, sem vidro.",
+"Windows tiene el contraste alto encendido: SackSpace usa sus colores y el material sólido, sea cual sea el tema.": "O Windows está com alto contraste ligado: o SackSpace usa as cores dele e o material sólido, seja qual for o tema."
 }

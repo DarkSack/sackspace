@@ -111,6 +111,18 @@ public partial class App : Application
         s.Governor.WindowsMayHaveChanged += s.Hosts.UpdateResting;
         s.Wallpaper.Changed += () => { s.Hosts.OnWallpaperChanged(); s.ApplyTheme(true); };
         s.Session.Changed += OnConfigChanged;
+        // «Efectos de transparencia», contraste alto and colours: the solid material follows Windows at once.
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
+        {
+            if (e.Category is not (Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Accessibility
+                or Microsoft.Win32.UserPreferenceCategory.Color or Microsoft.Win32.UserPreferenceCategory.VisualStyle)) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                var before = s.Theme.Current.Material;
+                s.ApplyTheme(false);
+                if (s.Theme.Current.Material != before) { s.Hosts.OnWallpaperChanged(); _dock?.Apply(); }
+            });
+        };
         // A new or recovered config goes to disk right away, not at the first change.
         if (outcome != LoadOutcome.Loaded && snapshot is null) s.Session.MarkDirty();
         _lastGeneral = Copy(config.General);

@@ -31,6 +31,7 @@ public sealed class BakedShadow : FrameworkElement
         IsHitTestVisible = false;
         // Baked at the drag strength; at rest it shows at 62 % (≈ the old 0.26 opacity).
         Opacity = 0.62;
+        SetResourceReference(OpacityProperty, "ShadowOpacity"); // the theme's «shadow»
     }
 
     protected override void OnRender(DrawingContext dc)

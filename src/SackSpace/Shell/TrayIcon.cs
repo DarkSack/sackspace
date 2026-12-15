@@ -69,7 +69,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Ui.Item(hosts.IsRaised ? Loc.T("Bajar los paneles") : Loc.T("Ver los paneles encima"), Glyphs.View, hosts.ToggleRaised));
         menu.Items.Add(Ui.Item(Loc.T("Buscar y abrir…"), Glyphs.Search, () => ((App)Application.Current).OpenSearch()));
         menu.Items.Add(Ui.Item(Loc.T("Editar el diseño"), Glyphs.Edit, () => hosts.SetEditing(true)));
-        menu.Items.Add(Ui.Item(Loc.T("Ajustes"), Glyphs.Settings, () => hosts.OpenSettings()));
+        menu.Items.Add(Ui.Item(Loc.T("Personalizar"), Glyphs.Settings, () => hosts.OpenSettings()));
         var app = (App)Application.Current;
         menu.Items.Add(_s.Updates?.Available is { } update
             ? Ui.Item(Loc.T("Actualizar a la {0}", update.Version.ToString(3)), Glyphs.Refresh, () => app.InstallUpdate(update))

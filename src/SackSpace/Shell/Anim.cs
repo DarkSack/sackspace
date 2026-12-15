@@ -12,7 +12,13 @@ public static class Anim
 {
     private static bool _userEnabled = true;
 
-    public static bool Enabled => _userEnabled && SystemParameters.ClientAreaAnimation;
+    public static bool Enabled => _userEnabled && Motion != "ninguno" && SystemParameters.ClientAreaAnimation;
+
+    /// <summary>The theme's "motion": "normal", "reducido" (fades only) or "ninguno".</summary>
+    public static string Motion { get; set; } = "normal";
+
+    /// <summary>Fades stay; slides, growing and magnifying go (liquid-glass.md, «Movimiento»).</summary>
+    public static bool Reduced => !Enabled || Motion == "reducido";
 
     public static void Configure(bool userEnabled) => _userEnabled = userEnabled;
 
@@ -63,6 +69,7 @@ public static class Anim
     {
         var t = Translate(e);
         if (!Enabled) { e.Opacity = 1; t.X = t.Y = 0; return; }
+        if (Reduced) { fromX = fromY = 0; }
         e.Opacity = 0;
         t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(fromX, 0, Ms(ms)) { EasingFunction = Ease });
         t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, 0, Ms(ms)) { EasingFunction = Ease });
@@ -75,6 +82,7 @@ public static class Anim
         var s = Scale(e);
         if (!Enabled) { e.Opacity = 1; s.ScaleX = s.ScaleY = 1; return; }
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, Ms(ms / 2)));
+        if (Reduced) { s.ScaleX = s.ScaleY = 1; return; }
         s.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.92, 1, Ms(ms)) { EasingFunction = Spring });
         s.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.92, 1, Ms(ms)) { EasingFunction = Spring });
     }
@@ -82,6 +90,7 @@ public static class Anim
     public static void ScaleTo(FrameworkElement e, double to, int ms = 160)
     {
         var s = Scale(e);
+        if (Reduced) ms = 0;
         s.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(to, Ms(ms)) { EasingFunction = Ease });
         s.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(to, Ms(ms)) { EasingFunction = Ease });
     }

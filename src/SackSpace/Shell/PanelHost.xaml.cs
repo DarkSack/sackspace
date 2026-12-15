@@ -118,7 +118,8 @@ public partial class PanelHost : UserControl
     /// <summary>The panel's own colour and opacity, or the theme's.</summary>
     public void ApplyTint()
     {
-        if (Panel.Tint is null && Panel.Opacity is null)
+        // Solid (theme or accessibility) is opaque even where the panel asks for its own opacity.
+        if (Panel.Tint is null && (Panel.Opacity is null || _host.Services.Theme.Current.Material == "solid"))
         {
             Tint.SetResourceReference(BackgroundProperty, "GlassTintBrush");
             return;
@@ -194,7 +195,7 @@ public partial class PanelHost : UserControl
     private void EndDrag(bool canceled)
     {
         _host.Manager.ClearPanelDrop();
-        Shadow.Opacity = 0.62;
+        Shadow.SetResourceReference(OpacityProperty, "ShadowOpacity"); // back to the theme's strength
         Anim.ScaleTo(this, 1);
         if (canceled)
         {

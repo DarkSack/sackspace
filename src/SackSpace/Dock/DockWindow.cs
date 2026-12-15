@@ -83,7 +83,6 @@ internal sealed class DockWindow : Window
         AutomationProperties.SetName(this, "Dock");
 
         _bar.Child = _row;
-        _bar.BorderThickness = new Thickness(1);
         _frame.RenderTransform = _slide;
         _frame.Children.Add(new BakedShadow { Radius = 22 });
         _frame.Children.Add(_bar);
@@ -138,10 +137,12 @@ internal sealed class DockWindow : Window
         _row.Orientation = Vertical ? Orientation.Vertical : Orientation.Horizontal;
         var pad = 6.0;
         _row.Margin = Vertical ? new Thickness(pad, pad + 2, pad, pad + 2) : new Thickness(pad + 2, pad, pad + 2, pad);
-        _bar.CornerRadius = new CornerRadius(Math.Min(22, IconSize / 2 + pad));
+        var theme = _s.Theme.Current;
+        _bar.CornerRadius = new CornerRadius(Math.Min(theme.DockCornerRadius, IconSize / 2 + pad));
         var glass = ((SolidColorBrush)Application.Current.Resources["GlassTintBrush"]).Color;
-        _bar.Background = new SolidColorBrush(Color.FromArgb(204, glass.R, glass.G, glass.B)); // level 1 at 0.80 (dock.md, «Material»)
+        _bar.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(theme.DockOpacity * 255), glass.R, glass.G, glass.B)); // level 1 (liquid-glass.md)
         _bar.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
+        _bar.SetResourceReference(Border.BorderThicknessProperty, "RimThickness");
         // Room for the grown icon on the side away from the edge, and 8 DIP from the edge.
         var room = Settings.HoverEffect == "magnify" ? IconSize * (Settings.Magnification - 1) + 6 : IconSize * 0.25 + 6;
         _frame.Margin = Settings.Edge switch
@@ -494,7 +495,7 @@ internal sealed class DockWindow : Window
     private void Hover(Point? at)
     {
         if (_dragging is not null) return;
-        var effect = Anim.Enabled ? Settings.HoverEffect : "none";
+        var effect = Anim.Reduced ? "none" : Settings.HoverEffect;
         if (effect == "none") return;
         // At most 30 updates a second (dock.md); leaving always applies, so nothing stays grown.
         if (at is not null && Environment.TickCount64 - _lastHover < 33) return;
@@ -658,6 +659,16 @@ internal sealed class DockWindow : Window
 
     private void Slide(double x, double y, Action? done)
     {
+        if (Anim.Reduced)
+        {
+            // Reduced motion: no slide, it just goes or comes.
+            _slide.BeginAnimation(TranslateTransform.XProperty, null);
+            _slide.BeginAnimation(TranslateTransform.YProperty, null);
+            _slide.X = x;
+            _slide.Y = y;
+            done?.Invoke();
+            return;
+        }
         var ax = new DoubleAnimation(x, Anim.Ms(180)) { EasingFunction = Anim.EaseInOut };
         if (done is not null) ax.Completed += (_, _) => done();
         _slide.BeginAnimation(TranslateTransform.XProperty, ax);

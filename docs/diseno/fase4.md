@@ -4,8 +4,8 @@
 |---|---|
 | Dock 1.0 | Hecho (ver abajo) |
 | Superficies de widget (mini y desplegable) y `WidgetContext.Visible` | Hecho para el Dock |
-| Centro de personalización (Ajustes en páginas) | Pendiente |
-| Selector de temas y tokens del tema v2 | Pendiente |
+| Centro de personalización (Ajustes en páginas) | Hecho (ver abajo) |
+| Selector de temas y tokens del tema v2 | Hecho (ver abajo) |
 | Release 0.6 | Pendiente: se publica solo cuando Sack lo pida |
 
 ## Dock 1.0
@@ -46,3 +46,35 @@ El Dock suma unos 4 MB privados; el presupuesto era de 15 MB. En reposo no corre
 
 - Windows Terminal sale como «Windows Terminal Host» y Steam como «Steam Client WebHelper»: su ventana no da AUMID y el nombre sale del exe.
 - Cambiar de escritorio virtual no manda mensaje del shell: la lista se rehace cuando pasa al frente una ventana que no estaba (atajo anotado en `WindowTracker`).
+
+## Centro de personalización
+
+La ventana de Ajustes pasa a llamarse «Personalizar SackSpace» y se parte en un archivo por página (`src/SackSpace/Settings/Pages/`): General, Apariencia, Espacios, Dock, Widgets, Atajos de teclado, Perfiles, Datos y privacidad, Acerca de.
+
+- **Perfiles** (nueva): exportar e importar `.sackspace` y las tarjetas del perfil pendiente, que antes estaban en Datos.
+- **Widgets** (nueva): los widgets de terceros, que antes estaban en Datos, y cómo añadir uno en el escritorio.
+- Los menús de la bandeja, la barra de espacios y el panel dicen «Personalizar».
+
+## Tema v2
+
+Lo que pedía `liquid-glass.md`, salvo lo marcado abajo:
+
+- `ThemeDefinition` acepta `material`, `rim`, `highlight`, `shadow`, `dock` y `motion`, validados. `ResolvedTheme` decide el material efectivo y rellena los valores por defecto. Detalle para autores de temas en `docs/TEMAS.md`.
+- El borde de los paneles, la barra de espacios y el Dock es un degradado vertical (`rim`). El brillo y la sombra siguen al tema.
+- `clear` sustituye la comprobación de «Cristal transparente» en el escritorio, los paneles y la barra. `solid` deja opaco incluso un panel con opacidad propia.
+- Accesibilidad: efectos de transparencia apagados o contraste alto fuerzan `solid` (con contraste alto, los colores del sistema). Se vuelve a leer con `UserPreferenceChanged`.
+- `motion: reducido` quita deslizamientos, `Pop`, `ScaleTo`, la lupa del Dock y su deslizamiento al ocultarse. Los fundidos se quedan.
+- Tema «Sólido» de serie. Los cinco temas de antes llevan `material` y `rim` explícitos.
+- Selector: filtro Todos, Oscuros o Claros; cada tarjeta dice su material; aviso cuando Windows obliga al sólido.
+
+### Probado
+
+- 154 pruebas (5 nuevas en `ThemeV2Tests`).
+- Por UIA en una instancia aparte: las nueve páginas abren, el filtro «Oscuros» deja cinco temas, elegir «Sólido» vuelve opaco el Dock.
+
+### Pendiente del tema v2
+
+- Contraste automático (subir la opacidad si el texto queda por debajo de 4,5:1 sobre el fondo): necesita medir el fondo bajo cada panel.
+- Niveles de profundidad 2 y 3 (menús y diálogos) siguen con su opacidad fija.
+- No probado en máquina con contraste alto real ni con transparencia apagada; solo la lógica, con pruebas.
+

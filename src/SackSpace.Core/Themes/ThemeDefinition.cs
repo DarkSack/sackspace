@@ -29,6 +29,23 @@ public sealed class ThemeDefinition
     public string Scrim { get; set; } = "#66000000";
     public string FontFamily { get; set; } = "Segoe UI Variable Display, Segoe UI";
 
+    // ── Tema v2 (docs/diseno/liquid-glass.md): all optional ──
+
+    /// <summary>"glass", "glass-night", "clear" or "solid"; null = glass (clear with Appearance.ClearGlass).</summary>
+    public string? Material { get; set; }
+    /// <summary>Lit edge: light at the top, dimmer at the bottom.</summary>
+    public ThemeRim? Rim { get; set; }
+    /// <summary>Shine on the top third, 0–0.4.</summary>
+    public double? Highlight { get; set; }
+    /// <summary>Strength of the panels' shadow, 0–0.6.</summary>
+    public double? Shadow { get; set; }
+    public ThemeDock? Dock { get; set; }
+    /// <summary>"normal", "reducido" or "ninguno".</summary>
+    public string? Motion { get; set; }
+
+    public static readonly string[] Materials = ["glass", "glass-night", "clear", "solid"];
+    public static readonly string[] Motions = ["normal", "reducido", "ninguno"];
+
     /// <summary>Problems that keep the theme from loading; empty when valid.</summary>
     public IReadOnlyList<string> Validate()
     {
@@ -45,38 +62,71 @@ public sealed class ThemeDefinition
         if (GlassOpacity is < 0 or > 1) errors.Add("glassOpacity debe ir de 0 a 1.");
         if (BlurRadius is < 0 or > 120) errors.Add("blurRadius debe ir de 0 a 120.");
         if (CornerRadius is < 0 or > 48) errors.Add("cornerRadius debe ir de 0 a 48.");
+        if (Material is not null && !Materials.Contains(Material)) errors.Add($"material: '{Material}' no existe (glass, glass-night, clear o solid).");
+        if (Rim?.Top is { } top && !Argb.TryParse(top, out _)) errors.Add($"rim.top: color no válido '{top}'.");
+        if (Rim?.Bottom is { } bottom && !Argb.TryParse(bottom, out _)) errors.Add($"rim.bottom: color no válido '{bottom}'.");
+        if (Rim?.Width is < 0 or > 4) errors.Add("rim.width debe ir de 0 a 4.");
+        if (Highlight is < 0 or > 0.4) errors.Add("highlight debe ir de 0 a 0,4.");
+        if (Shadow is < 0 or > 0.6) errors.Add("shadow debe ir de 0 a 0,6.");
+        if (Dock?.CornerRadius is < 0 or > 48) errors.Add("dock.cornerRadius debe ir de 0 a 48.");
+        if (Dock?.TintBoost is < 0 or > 0.5) errors.Add("dock.tintBoost debe ir de 0 a 0,5.");
+        if (Motion is not null && !Motions.Contains(Motion)) errors.Add($"motion: '{Motion}' no existe (normal, reducido o ninguno).");
         return errors;
     }
+}
+
+public sealed class ThemeRim
+{
+    public string? Top { get; set; }
+    public string? Bottom { get; set; }
+    public double? Width { get; set; }
+}
+
+public sealed class ThemeDock
+{
+    public double? CornerRadius { get; set; }
+    public double? TintBoost { get; set; }
 }
 
 public static class BuiltInThemes
 {
     public static IReadOnlyList<ThemeDefinition> All { get; } =
     [
-        new() { Id = "cristal-oscuro", Name = "Cristal oscuro" },
+        new() { Id = "cristal-oscuro", Name = "Cristal oscuro", Material = "glass", Rim = new() { Top = "#66FFFFFF", Bottom = "#26FFFFFF" } },
         new()
         {
             Id = "cristal-claro", Name = "Cristal claro", IsDark = false, Accent = "#3D5AFE",
             GlassTint = "#F5F7FC", GlassOpacity = 0.55, Foreground = "#141826", SecondaryForeground = "#4A5266",
-            Border = "#66FFFFFF", Scrim = "#40FFFFFF",
+            Border = "#66FFFFFF", Scrim = "#40FFFFFF", Material = "glass", Rim = new() { Top = "#B3FFFFFF", Bottom = "#4DFFFFFF" },
         },
         new()
         {
             Id = "medianoche", Name = "Medianoche", Accent = "#8AB4FF",
             GlassTint = "#05070D", GlassOpacity = 0.7, BlurRadius = 60, Border = "#22FFFFFF",
             Foreground = "#EEF2FF", SecondaryForeground = "#98A2BC", Scrim = "#99000000",
+            Material = "glass-night", Rim = new() { Top = "#44FFFFFF", Bottom = "#14FFFFFF" },
         },
         new()
         {
             Id = "aurora", Name = "Aurora", Accent = "#5EEAD4",
             GlassTint = "#0E2A33", GlassOpacity = 0.4, BlurRadius = 50, CornerRadius = 26, Border = "#3D9CF5E6",
             Foreground = "#ECFEFF", SecondaryForeground = "#A5D8DD",
+            Material = "glass", Rim = new() { Top = "#669CF5E6", Bottom = "#269CF5E6" },
         },
         new()
         {
             Id = "grafito", Name = "Grafito", Accent = "#FFB74D",
             GlassTint = "#1E1E1E", GlassOpacity = 0.6, BlurRadius = 30, CornerRadius = 14, Border = "#26FFFFFF",
             Foreground = "#F5F5F5", SecondaryForeground = "#B0B0B0",
+            Material = "glass", Rim = new() { Top = "#40FFFFFF", Bottom = "#1AFFFFFF" },
+        },
+        new()
+        {
+            // Legibility first: an opaque surface whatever the wallpaper, strong text and edge.
+            Id = "solido", Name = "Sólido", Accent = "#4DA3FF",
+            GlassTint = "#16181D", GlassOpacity = 1, CornerRadius = 12, Border = "#80FFFFFF",
+            Foreground = "#FFFFFF", SecondaryForeground = "#D0D4DC", Scrim = "#B3000000",
+            Material = "solid", Highlight = 0, Shadow = 0.3, Motion = "reducido",
         },
     ];
 }
@@ -131,6 +181,9 @@ public sealed class ThemeCatalog
         Themes.FirstOrDefault(t => t.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? Themes[0];
 }
 
+/// <summary>What Windows asks for: «Efectos de transparencia» off or contraste alto force the solid material.</summary>
+public sealed record SystemLook(bool Transparency = true, bool HighContrast = false);
+
 /// <summary>A theme with the user's overrides and the accent already decided.</summary>
 public sealed record ResolvedTheme(
     ThemeDefinition Base,
@@ -146,7 +199,19 @@ public sealed record ResolvedTheme(
 {
     public bool IsDark => Base.IsDark;
 
-    public static ResolvedTheme Resolve(ThemeDefinition theme, AppearanceSettings settings, string? workspaceAccent, Argb? wallpaperColor)
+    /// <summary>The material in effect: the theme's, the user's clear glass, or solid for accessibility.</summary>
+    public string Material { get; init; } = "glass";
+    public Argb RimTop { get; init; }
+    public Argb RimBottom { get; init; }
+    public double RimWidth { get; init; } = 1;
+    public double Highlight { get; init; }
+    public double Shadow { get; init; } = 0.22;
+    public double DockCornerRadius { get; init; }
+    /// <summary>Opacity of the Dock's tint: level 1 of liquid-glass.md, never under 0.80.</summary>
+    public double DockOpacity { get; init; } = 0.8;
+    public string Motion { get; init; } = "normal";
+
+    public static ResolvedTheme Resolve(ThemeDefinition theme, AppearanceSettings settings, string? workspaceAccent, Argb? wallpaperColor, SystemLook? systemLook = null)
     {
         var accent = settings.AccentMode switch
         {
@@ -155,16 +220,39 @@ public sealed record ResolvedTheme(
             AccentMode.Workspace when Argb.TryParse(workspaceAccent, out var ws) => ws,
             _ => Argb.Parse(theme.Accent),
         };
+        var system = systemLook ?? new SystemLook();
+        var material = theme.Material ?? "glass";
+        if (settings.ClearGlass && material is "glass" or "glass-night") material = "clear";
+        if (!system.Transparency || system.HighContrast) material = "solid";
+
+        var opacity = Math.Clamp(settings.GlassOpacity ?? theme.GlassOpacity, 0, 1);
+        opacity = material switch { "solid" => 1, "glass-night" => Math.Max(opacity, 0.6), _ => opacity };
+        var border = Argb.Parse(theme.Border);
+        var corner = Math.Clamp(settings.CornerRadius ?? theme.CornerRadius, 0, 48);
+        // Without a rim: the border twice as bright on top. Without a highlight: today's shine.
+        var top = theme.Rim?.Top is { } t && Argb.TryParse(t, out var rt) ? rt : border with { A = (byte)Math.Min(255, border.A * 2) };
+        var bottom = theme.Rim?.Bottom is { } b && Argb.TryParse(b, out var rb) ? rb : border;
         return new ResolvedTheme(
             theme,
             accent,
             Argb.Parse(theme.GlassTint),
-            Math.Clamp(settings.GlassOpacity ?? theme.GlassOpacity, 0, 1),
+            opacity,
             Math.Clamp(settings.BlurRadius ?? theme.BlurRadius, 0, 120),
-            Math.Clamp(settings.CornerRadius ?? theme.CornerRadius, 0, 48),
+            corner,
             Argb.Parse(theme.Foreground),
             Argb.Parse(theme.SecondaryForeground),
-            Argb.Parse(theme.Border),
-            Argb.Parse(theme.Scrim));
+            border,
+            Argb.Parse(theme.Scrim))
+        {
+            Material = material,
+            RimTop = top,
+            RimBottom = bottom,
+            RimWidth = Math.Clamp(theme.Rim?.Width ?? 1, 0, 4),
+            Highlight = material == "solid" ? 0 : Math.Clamp(theme.Highlight ?? (theme.IsDark ? 0.10 : 0.27), 0, 0.4),
+            Shadow = Math.Clamp(theme.Shadow ?? 0.22, 0, 0.6),
+            DockCornerRadius = Math.Clamp(theme.Dock?.CornerRadius ?? corner + 4, 0, 48),
+            DockOpacity = material == "solid" ? 1 : Math.Clamp(Math.Max(0.8, opacity + (theme.Dock?.TintBoost ?? 0.05)), 0, 1),
+            Motion = theme.Motion ?? "normal",
+        };
     }
 }

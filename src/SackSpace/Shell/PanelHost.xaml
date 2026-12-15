@@ -17,7 +17,7 @@
 
         <ContentControl x:Name="Body" Margin="18,16" Focusable="False" />
 
-        <Border CornerRadius="{DynamicResource PanelCornerRadius}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" IsHitTestVisible="False" />
+        <Border CornerRadius="{DynamicResource PanelCornerRadius}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="{DynamicResource RimThickness}" IsHitTestVisible="False" />
 
         <!-- Edit mode: drag anywhere to move, the corner to resize, buttons for options, hide and remove. -->
         <Grid x:Name="EditLayer" Visibility="Collapsed">

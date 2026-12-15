@@ -54,11 +54,12 @@ public sealed class WorkspaceBar : UserControl
         row.Children.Add(track);
         row.Children.Add(new Border { Width = 1, Height = 20, Margin = new Thickness(8, 0, 6, 0), Background = Ui.Brush("DividerBrush") });
         row.Children.Add(_editButton);
-        row.Children.Add(Ui.IconButton(Glyphs.Settings, Loc.T("Ajustes"), () => _manager.OpenSettings(), 36));
+        row.Children.Add(Ui.IconButton(Glyphs.Settings, Loc.T("Personalizar"), () => _manager.OpenSettings(), 36));
         root.Children.Add(row);
 
         var outline = new Border { CornerRadius = radius, BorderThickness = new Thickness(1), IsHitTestVisible = false };
         outline.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
+        outline.SetResourceReference(Border.BorderThicknessProperty, "RimThickness");
         root.Children.Add(outline);
         Content = root;
 

@@ -46,7 +46,8 @@ public partial class HostView : UserControl
     public double DpiScale => VisualTreeHelper.GetDpi(this).DpiScaleX;
     public ImageSource? WallpaperImage => _wallpaper?.Blurred;
     /// <summary>Panels show the live desktop through a tint instead of the blurred copy.</summary>
-    public bool ClearGlass => Services.Session.Config.Appearance.ClearGlass;
+    /// <summary>The «clear» material: the user's Cristal transparente or the theme's own.</summary>
+    public bool ClearGlass => Services.Theme.Current.Material == "clear";
     public IEnumerable<PanelHost> Panels => _layer?.Children.OfType<PanelHost>() ?? [];
     public Workspace? CurrentWorkspace => Manager.WorkspacesOn(Monitor.Key).FirstOrDefault(w => w.Id == _workspaceId);
     public bool SheetOpen => Overlay.Visibility == Visibility.Visible;
@@ -410,7 +411,7 @@ public partial class HostView : UserControl
         menu.Items.Add(Ui.Item(Loc.T("Ocultar"), Glyphs.Hide, () => HidePanel(p)));
         menu.Items.Add(Ui.Item(Loc.T("Quitar"), Glyphs.Delete, () => RemovePanel(p)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Ui.Item(Loc.T("Ajustes de SackSpace"), Glyphs.Settings, () => Manager.OpenSettings()));
+        menu.Items.Add(Ui.Item(Loc.T("Personalizar SackSpace"), Glyphs.Settings, () => Manager.OpenSettings()));
         return menu;
     }
 
