@@ -104,6 +104,27 @@ internal static class Win
     /// <summary>What Windows tells apps about full screen: 2, 3 and 4 mean someone fills the screen.</summary>
     public static int NotificationState() { SHQueryUserNotificationState(out var s); return s; }
 
+    /// <summary>The main screen's scaling, as Settings changes it: at once, without signing out (a call Windows does not document).</summary>
+    public static bool Scale(int percent, out string why)
+    {
+        int[] steps = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
+        GetDisplayConfigBufferSizes(2, out var paths, out var modes);
+        byte[] path = new byte[paths * 72], mode = new byte[modes * 64];
+        var error = QueryDisplayConfig(2, ref paths, path, ref modes, mode, IntPtr.Zero);
+        if (error != 0 || paths == 0) { why = $"QueryDisplayConfig: {error}"; return false; }
+        // Each packet: type, size, the screen's adapter and id (the path starts with both), then steps from the recommended one.
+        int[] Packet(int type, int size) => [type, size, BitConverter.ToInt32(path, 0), BitConverter.ToInt32(path, 4), BitConverter.ToInt32(path, 8), .. new int[(size - 20) / 4]];
+        var now = Packet(-3, 32);
+        error = DisplayConfigGetDeviceInfo(now);
+        var step = Array.IndexOf(steps, percent) + now[5]; // now: minimum, current, maximum
+        if (error != 0 || step > now[7]) { why = $"DisplayConfigGetDeviceInfo: {error}; de {now[5]} a {now[7]}, se pide {step}"; return false; }
+        var set = Packet(-4, 24);
+        set[5] = step;
+        error = DisplayConfigSetDeviceInfo(set);
+        why = $"DisplayConfigSetDeviceInfo: {error}";
+        return error == 0;
+    }
+
     public static int TaskbarState()
     {
         var d = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>() };
@@ -168,6 +189,10 @@ internal static class Win
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool SystemParametersInfo(uint a, int p, out Box b, uint f);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] private static extern bool SystemParametersInfo(uint a, int p, ref HIGHCONTRAST h, uint f);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettings(ref DEVMODE d, int flags);
+    [DllImport("user32.dll")] private static extern int GetDisplayConfigBufferSizes(uint flags, out int paths, out int modes);
+    [DllImport("user32.dll")] private static extern int QueryDisplayConfig(uint flags, ref int paths, byte[] path, ref int modes, byte[] mode, IntPtr topology);
+    [DllImport("user32.dll")] private static extern int DisplayConfigGetDeviceInfo([In, Out] int[] packet);
+    [DllImport("user32.dll")] private static extern int DisplayConfigSetDeviceInfo(int[] packet);
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
 }

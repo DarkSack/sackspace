@@ -45,6 +45,7 @@ internal static class Program
             ReserveSpace();
             Taskbar();
             Edges();
+            Scaling();
             Accessibility();
         }
         catch (Exception ex) { _failed++; Report.Add($"| **Banco interrumpido** | ❌ | {ex.GetType().Name}: {ex.Message} |"); }
@@ -331,6 +332,33 @@ internal static class Program
                     && r.Left >= 0 && r.Top >= 0 && r.Right <= Win.Screen().Right && r.Bottom <= Win.Screen().Bottom, 3);
             });
         }
+    }
+
+    /// <summary>Windows' scaling changed with SackSpace open: the Dock grows with it and still answers where it is drawn.</summary>
+    private static void Scaling()
+    {
+        Start(_ => { });
+        var normal = Cell("App A")!.Value.Width;
+        foreach (var percent in new[] { 125, 150, 100 })
+            Check($"Escala {percent} %: el Dock se adapta en vivo", () =>
+            {
+                if (!Win.Scale(percent, out var why)) { _detail = why; return false; }
+                Thread.Sleep(4000);
+                var size = Until(() => Cell("App A") is { } c && Math.Abs(c.Width - normal * percent / 100.0) <= 2, 5);
+                var b = DockWindow()!.Box;
+                var fits = b.Left >= 0 && b.Right <= Win.Screen().Right && b.Bottom <= Win.WorkArea().Bottom && Math.Abs(b.X - Win.Screen().X) <= 2;
+                Rest();
+                Over("App B");
+                var card = Until(() => Floating("App B") is { } f && f.Current.BoundingRectangle is var r && r.Left >= 0 && r.Right <= Win.Screen().Right && r.Bottom <= Cell("App B")!.Value.Top, 3);
+                Rest();
+                Over("App A");
+                Win.Click("right");
+                var menu = Until(() => Item("Abrir otra ventana") is not null, 3);
+                Shoot($"escala-{percent}");
+                Win.Keys(0x1B);
+                _detail = $"icono: {Cell("App A")?.Width} px (al 100 %: {normal}); tamaño: {size}; cabe y centrado: {fits}; tarjeta: {card}; menú: {menu}";
+                return size && fits && card && menu && Until(() => Item("Abrir otra ventana") is null, 2);
+            });
     }
 
     private static void Accessibility()
