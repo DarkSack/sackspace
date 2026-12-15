@@ -586,7 +586,17 @@ internal sealed class DockWindow : Window
     private ContextMenu Menu()
     {
         var menu = new ContextMenu();
-        menu.Opened += (_, _) => { _menuOpen = true; _hideTimer.Stop(); _manager.HidePreview(); TakeFocus(); Dispatcher.BeginInvoke(() => menu.Focus(), DispatcherPriority.Input); };
+        menu.Opened += (_, _) =>
+        {
+            _menuOpen = true;
+            _hideTimer.Stop();
+            _manager.HidePreview();
+            TakeFocus();
+            // Taking the focus brought the Dock over the menu: the menu goes back on top.
+            if (PresentationSource.FromVisual(menu) is HwndSource popup)
+                Native.SetWindowPos(popup.Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            Dispatcher.BeginInvoke(() => menu.Focus(), DispatcherPriority.Input);
+        };
         menu.Closed += (_, _) => { _menuOpen = false; GiveFocusBack(); if (Settings.AutoHide && !IsMouseOver) _hideTimer.Start(); };
         return menu;
     }

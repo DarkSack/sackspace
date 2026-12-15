@@ -113,6 +113,7 @@ internal static class Program
         Thread.Sleep(600);
 
         Check("Menú con el clic derecho", () => { Rest(); Over("App A"); Win.Click("right"); return Until(() => Item("Abrir otra ventana") is not null, 3); });
+        Check("El menú queda entero por encima del Dock", () => Until(() => AboveDock("Cerrar la ventana"), 2));
         Check("El menú se cierra al hacer clic en otra app", () => { ClickOn(Win.Titled("App B")!); return Until(() => Item("Abrir otra ventana") is null, 2); });
         Check("Fijar desde el menú", () =>
         {
@@ -353,7 +354,7 @@ internal static class Program
                 Rest();
                 Over("App A");
                 Win.Click("right");
-                var menu = Until(() => Item("Abrir otra ventana") is not null, 3);
+                var menu = Until(() => AboveDock("Cerrar la ventana"), 3);
                 Shoot($"escala-{percent}");
                 Win.Keys(0x1B);
                 _detail = $"icono: {Cell("App A")?.Width} px (al 100 %: {normal}); tamaño: {size}; cabe y centrado: {fits}; tarjeta: {card}; menú: {menu}";
@@ -459,6 +460,10 @@ internal static class Program
 
     private static AutomationElement? Floating(string name) => AllFloating(name).FirstOrDefault();
     private static AutomationElement? Item(string name) => AllFloating(name).FirstOrDefault(e => e.Current.ControlType == ControlType.MenuItem);
+
+    /// <summary>The foot of that menu item, where the menu overlaps the Dock, shows the menu.</summary>
+    private static bool AboveDock(string item) =>
+        Item(item)?.Current.BoundingRectangle is { } r && Win.At((int)(r.Left + r.Width / 2), (int)r.Bottom - 2) is var seen && seen != DockWindow()?.Handle && Popups().Any(w => w.Handle == seen);
 
     /// <summary>The clock's popover: a taller window than the label that also says «Reloj».</summary>
     private static Win.Window? Popover() => Popups().FirstOrDefault(w => w.Box.Height > 120
