@@ -34,6 +34,43 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
           ./publish.ps1
 
+      # What people with the last stable version get: the new wizard over it, keeping their desktop.
+      - name: Actualizar desde la 0.5.0
+        shell: pwsh
+        run: |
+          $old = "$env:RUNNER_TEMP\SackSpace-Setup-0.5.0.exe"
+          Invoke-WebRequest https://github.com/DarkSack/sackspace/releases/download/v0.5.0/SackSpace-Setup-0.5.0.exe -OutFile $old
+          $exe = "$env:LOCALAPPDATA\Programs\SackSpace\SackSpace.exe"
+          $config = "$env:LOCALAPPDATA\SackSpace\config.json"
+          function Install($file) {
+            $p = Start-Process $file '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "El wizard salió con $($p.ExitCode)" }
+          }
+          function Run {
+            if (-not (Get-Process SackSpace -ErrorAction SilentlyContinue)) { Start-Process $exe }
+            Start-Sleep 20
+            if (-not (Get-Process SackSpace -ErrorAction SilentlyContinue)) { throw 'SackSpace no sigue abierto' }
+          }
+          Install $old
+          Run
+          Get-Process SackSpace | Stop-Process -Force
+          Start-Sleep 2
+          $c = Get-Content $config -Raw | ConvertFrom-Json -Depth 50
+          $c.workspaces[0].name = 'Mi espacio'
+          $c.workspaces[0].panels[0].x = 48
+          $panels = ($c.workspaces.panels | Measure-Object).Count
+          $c | ConvertTo-Json -Depth 50 | Set-Content $config
+          Run # the wizard must also close the old one while it is open
+          Install (Get-ChildItem dist -Filter 'SackSpace-Setup-*.exe' | Select-Object -First 1).FullName
+          Run
+          $version = (Get-Item $exe).VersionInfo.ProductVersion
+          $n = Get-Content $config -Raw | ConvertFrom-Json -Depth 50
+          "De la 0.5.0 a la $version; paneles: $panels y $(($n.workspaces.panels | Measure-Object).Count)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($version -like '0.5.0*') { throw 'Sigue la versión anterior' }
+          if ($n.workspaces[0].name -ne 'Mi espacio' -or $n.workspaces[0].panels[0].x -ne 48 -or ($n.workspaces.panels | Measure-Object).Count -ne $panels) { throw 'No conservó la configuración' }
+          if (Select-String "$env:LOCALAPPDATA\SackSpace\logs\*.log" -Pattern '\[ERROR\]') { throw 'Hay errores en el registro' }
+          Get-Process SackSpace | Stop-Process -Force
+
       - name: Instalar y arrancar
         shell: pwsh
         run: |

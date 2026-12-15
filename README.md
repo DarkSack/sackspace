@@ -22,7 +22,7 @@ Tu escritorio de Windows, ordenado por espacios. Paneles de cristal (fondo difum
 - **Se guarda solo**: cada cambio se escribe al momento (con copia del anterior). Exportar e importar una copia desde Ajustes.
 - **Privado**: sin cuentas ni estadísticas. Solo salen a internet el widget de Clima (a Open-Meteo, con la ciudad que escribas) el de IP y Wi-Fi si activas la IP pública (a api.ipify.org), el de Noticias (a las fuentes que escribas), el de Twitch (a Twitch) y el de Uso de IA (a Anthropic, con tu sesión de Claude Code, para leer tu uso de Claude; el de ChatGPT se lee de las sesiones de Codex en tu PC), y una vez al día la pregunta a GitHub de si hay versión nueva (se apaga en Ajustes › General). Todo queda en `%LOCALAPPDATA%\SackSpace`.
 - **Se actualiza**: una vez al día pregunta a GitHub si hay versión nueva y te avisa; «Instalar» descarga el asistente, comprueba su huella SHA-256 y lo abre. Se apaga en Ajustes › General.
-- **Ligero**: 0 % de CPU en reposo y entre 70 y 95 MB de memoria, según lo que uses; relojes y medidores se pausan con juegos o vídeos a pantalla completa y con la sesión bloqueada, y una pantalla tapada por una ventana maximizada deja de dibujarse. «Bloquear el diseño» (Ajustes › General) evita mover paneles sin querer.
+- **Ligero**: 0 % de CPU en reposo y entre 70 y 100 MB de memoria, según lo que uses; relojes y medidores se pausan con juegos o vídeos a pantalla completa y con la sesión bloqueada, y una pantalla tapada por una ventana maximizada deja de dibujarse. «Bloquear el diseño» (Ajustes › General) evita mover paneles sin querer.
 
 ## Instalar
 
