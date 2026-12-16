@@ -25,7 +25,8 @@ Cada tanda iba a ser una release. Sack decide cuándo se publica: hasta entonces
 
 - Cambiar de salida y mover el volumen de verdad (cambiarían el sonido del PC de Sack).
 - Batería en un portátil y Wi-Fi con nombre.
-- El aviso del recordatorio en la bandeja.
+
+El aviso del recordatorio se prueba en `interfaz.yml`. Los globos del icono se perdían cuando Windows está en «hora tranquila», así que los avisos son ahora notificaciones modernas (`Shell/Toasts.cs`), que se quedan en el centro de notificaciones; el globo es solo la reserva.
 
 ## Tanda 2
 

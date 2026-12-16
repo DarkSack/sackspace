@@ -24,4 +24,4 @@ Medido el 14-12-2026 en el PC de Sack (Ryzen, RX 6600, 3 pantallas) con `SackSpa
 
 ## Sin hacer
 
-- Probar en Windows 10 y en un Windows 11 limpio (solo hay este PC, con Windows 11 28000).
+- Probar en un Windows 10 y en un Windows 11 limpio de verdad. `interfaz.yml` usa Windows Server 2022 y 2025, lo más parecido que hay: instalar, actualizar desde la 0.5.0 (también desde su propio aviso), usar el Dock y desinstalar.
