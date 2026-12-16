@@ -465,16 +465,13 @@ internal static class Program
         {
             var marked = Until(() => Config()["workspaces"]!.AsArray().SelectMany(w => w!["panels"]!.AsArray())
                 .Any(p => (string)p!["id"]! == "aviso" && (bool)p["settings"]!["items"]![0]!["notified"]!), 40);
-            // The panel has the same text, and hangs from Explorer's desktop: only an element of another process is the notification.
-            bool Seen() => AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>()
-                .SelectMany(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Probar el aviso")).Cast<AutomationElement>())
-                .Any(e => e.Current.ProcessId != _app!.Id);
-            var popped = Until(Seen, 5);
-            // With «Do not disturb», as Windows Server comes, it goes straight to the notification center.
-            if (!popped) Win.Keys(0x5B, 0x4E);
-            var shown = popped || Until(Seen, 8);
-            if (!popped) { Shoot("centro-de-notificaciones"); Win.Keys(0x1B); }
-            _detail = $"emergente: {popped}; en Windows: {shown}; queda marcado: {marked}";
+            // What Windows keeps for SackSpace in the notification centre, also with «Do not disturb», as Windows Server comes.
+            var shown = Until(() => Windows.UI.Notifications.ToastNotificationManager.History.GetHistory("DarkSack.SackSpace").Any(t => t.Content.InnerText.Contains("Probar el aviso")), 8);
+            Win.Keys(0x5B, Environment.OSVersion.Version.Build >= 22000 ? (ushort)0x4E : (ushort)0x41);
+            Thread.Sleep(2500);
+            Shoot("centro-de-notificaciones");
+            Win.Keys(0x1B);
+            _detail = $"en el centro de notificaciones: {shown}; queda marcado: {marked}";
             return shown && marked;
         });
     }

@@ -91,6 +91,7 @@ var
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SackSpace');
+  RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\AppUserModelId\DarkSack.SackSpace'); // Shell/Toasts.cs
   Data := ExpandConstant('{localappdata}\SackSpace');
   if DirExists(Data) and not UninstallSilent and
      (MsgBox(FmtMessage(CustomMessage('DeleteData'), [Data]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then

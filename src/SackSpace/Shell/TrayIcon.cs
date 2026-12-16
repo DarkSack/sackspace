@@ -82,7 +82,10 @@ public sealed class TrayIcon : IDisposable
     }
 
     /// <summary>A Windows notification (it lands in the notification centre too).</summary>
-    public void Notify(string title, string text) => _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+    public void Notify(string title, string text)
+    {
+        if (!Toasts.Show(title, text, _s.DataFolder)) _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.Info);
+    }
 
     public void Dispose()
     {

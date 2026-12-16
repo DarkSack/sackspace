@@ -118,6 +118,7 @@ jobs:
           Start-Sleep 3
           if (Test-Path "$folder\SackSpace.exe") { throw 'El exe sigue ahí' }
           if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).SackSpace) { throw 'Sigue arrancando con Windows' }
+          if (Test-Path HKCU:\Software\Classes\AppUserModelId\DarkSack.SackSpace) { throw 'Queda el registro de las notificaciones' }
 
       - name: Subir las capturas
         if: always()
