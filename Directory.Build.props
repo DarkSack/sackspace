@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- One version for the exe and its libraries. -->
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
