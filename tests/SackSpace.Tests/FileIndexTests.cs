@@ -46,4 +46,26 @@ public class FileIndexTests : IDisposable
         var other = await index.SearchAsync("montaña", allowSimilar: false, max: 5, CancellationToken.None);
         Assert.Equal(b, Assert.Single(other).Path);
     }
+
+    [Fact]
+    public async Task A_file_deleted_since_the_build_is_left_out_even_if_windows_did_not_tell()
+    {
+        var stays = Touch("fotos", "playa.jpg");
+        var goes = Touch("fotos", "playa vieja.jpg");
+        var data = Path.Combine(_root, "datos");
+        Directory.CreateDirectory(data);
+        using var index = new FileIndex(data, () => false, () => [], (_, error) => Assert.Null(error), watch: false) { Roots = [Path.Combine(_root, "disco")] };
+        await index.BuildAsync();
+        File.Delete(goes);
+
+        Assert.Equal(stays, Assert.Single(await index.SearchAsync("playa", allowSimilar: false, max: 20, CancellationToken.None)).Path);
+    }
+
+    [Theory]
+    [InlineData(11, false, false)]
+    [InlineData(13, false, true)]
+    [InlineData(0.5, true, false)] // floods come in bursts: not one build after another
+    [InlineData(2, true, true)]
+    public void A_list_that_missed_changes_is_rebuilt_sooner(double hours, bool missed, bool due) =>
+        Assert.Equal(due, FileIndex.Due(TimeSpan.FromHours(hours), missed));
 }

@@ -60,8 +60,9 @@ internal sealed class DockPlate : FrameworkElement
         var strength = (double)FindResource("ShadowOpacity");
         if (strength <= 0) return;
         const double pad = BakedShadow.Pad;
-        double along = Vertical ? ActualHeight : ActualWidth, across = Vertical ? ActualWidth : ActualHeight;
-        var cap = Math.Min(pad + corner + 8, (along + 2 * pad) / 2 - 1);
+        // The bitmap is no longer than the shadow needs: the middle slice is stretched to the plate.
+        var along = Math.Min(Vertical ? ActualHeight : ActualWidth, BakedShadow.Longest(corner));
+        var cap = Math.Min(pad + corner + BakedShadow.Reach, (along + 2 * pad) / 2 - 1);
         var baked = BakedShadow.Get(ActualWidth, ActualHeight, corner, VisualTreeHelper.GetDpi(this).DpiScaleX);
         if (baked != _sliced)
         {
@@ -87,7 +88,7 @@ internal sealed class DockPlate : FrameworkElement
     private RenderTargetBitmap Hollow(BitmapSource baked, double corner)
     {
         const double pad = BakedShadow.Pad;
-        var all = new Rect(0, 0, ActualWidth + 2 * pad, ActualHeight + 2 * pad);
+        var all = new Rect(0, 0, baked.Width, baked.Height);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {

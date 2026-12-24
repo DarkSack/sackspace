@@ -15,7 +15,7 @@ public sealed record FoundFile(string Name, string Folder, bool Similar, long By
 /// data folder (every local disk, without the system, programs, caches, dot-folders, dependency
 /// folders and installed games), loaded into memory only while someone searches (dropped two
 /// minutes after), and kept current between builds by watching the disks: new and renamed
-/// files are found at once, deleted ones are left out.
+/// files are found at once. Deleted ones are left out by looking at the few results, not by remembering them.
 /// Searching runs on every core over names already normalized, with one letter mask per file
 /// so similar matches skip almost every name before the costly comparison.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class FileIndex : IDisposable
 {
     private const int Magic = 0x58495353; // "SSIX"
     private const int Version = 3; // bump when Normalize changes: names are stored normalized
-    private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
+    private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12), MaxAgeMissed = TimeSpan.FromHours(1);
     private static readonly HashSet<string> SkipNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Windows", "Windows.old", "$Recycle.Bin", "$WinREAgent", "System Volume Information", "Recovery", "PerfLogs",
@@ -37,7 +37,6 @@ public sealed class FileIndex : IDisposable
     private readonly Action<string, Exception?> _log;
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly ConcurrentDictionary<string, byte> _fresh = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, byte> _gone = new(StringComparer.OrdinalIgnoreCase);
     private readonly Timer _timer;
     private readonly object _lock = new();
     private HashSet<string> _skipFolders = new(StringComparer.OrdinalIgnoreCase);
@@ -45,6 +44,7 @@ public sealed class FileIndex : IDisposable
     private Task<Loaded?>? _loading;
     private Task? _building;
     private DateTime _lastUse;
+    private volatile bool _missed; // Windows dropped changes: some new files are not in any list
 
     /// <param name="paused">True while a full-screen game runs: no build then.</param>
     /// <param name="gameFolders">Install folders of games, left out.</param>
@@ -159,7 +159,7 @@ public sealed class FileIndex : IDisposable
         foreach (var (rank, i, p) in all)
         {
             var path = p ?? data!.Path(i);
-            if (path is null || _gone.ContainsKey(path) || !seen.Add(path)) continue;
+            if (path is null || !seen.Add(path) || !File.Exists(path)) continue;
             var (bytes, modified) = i >= 0 ? (data!.Bytes[i], data.ModifiedAt(i)) : Facts(path);
             if (p is not null && q.HasFilters && !q.Passes(bytes, modified)) continue;
             result.Add(new FoundFile(Path.GetFileName(path), Path.GetDirectoryName(path) ?? "", rank < 10_000, bytes, modified));
@@ -197,6 +197,7 @@ public sealed class FileIndex : IDisposable
     {
         Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
         var started = DateTime.UtcNow;
+        _missed = false;
         try
         {
             // Installed games are huge piles of data files nobody searches by name.
@@ -253,7 +254,6 @@ public sealed class FileIndex : IDisposable
             File.Move(tmp, _file, overwrite: true);
             // Whatever was created after the walk started stays in the fresh list; the rest is in the file now.
             foreach (var p in _fresh.Keys) if (File.Exists(p) && File.GetCreationTimeUtc(p) < started) _fresh.TryRemove(p, out _);
-            _gone.Clear();
             lock (_lock) { _loaded?.Dispose(); _loaded = null; } // the next search reads the new list
             var folders = dirs.Count;
             dirs = null!; // let the collection below take the folder table too
@@ -360,9 +360,9 @@ public sealed class FileIndex : IDisposable
                     InternalBufferSize = 64 * 1024,
                 };
                 w.Created += (_, e) => Fresh(e.FullPath);
-                w.Renamed += (_, e) => { Gone(e.OldFullPath); Fresh(e.FullPath); };
-                w.Deleted += (_, e) => Gone(e.FullPath);
-                w.Error += (_, e) => _log($"Vigilancia de {root} desbordada", e.GetException());
+                w.Renamed += (_, e) => { _fresh.TryRemove(e.OldFullPath, out byte _); Fresh(e.FullPath); };
+                w.Deleted += (_, e) => _fresh.TryRemove(e.FullPath, out byte _);
+                w.Error += (_, e) => { _missed = true; _log($"Vigilancia de {root} desbordada", e.GetException()); };
                 w.EnableRaisingEvents = true;
                 _watchers.Add(w);
             }
@@ -382,16 +382,13 @@ public sealed class FileIndex : IDisposable
 
     private void Fresh(string path)
     {
-        if (_fresh.Count > 20_000 || !Interesting(path)) return; // a flood: the next build catches up
-        _gone.TryRemove(path, out _);
-        _fresh[path] = 0;
+        if (!Interesting(path)) return;
+        if (_fresh.Count > 20_000) _missed = true; // a flood: the next build catches up
+        else _fresh[path] = 0;
     }
 
-    private void Gone(string path)
-    {
-        if (_fresh.TryRemove(path, out _) || !Interesting(path) || _gone.Count > 50_000) return;
-        _gone[path] = 0;
-    }
+    /// <summary>Time for a new list: twice a day, or an hour after the last one if changes were missed.</summary>
+    public static bool Due(TimeSpan age, bool missed) => age > (missed ? MaxAgeMissed : MaxAge);
 
     private void Housekeeping()
     {
@@ -405,7 +402,7 @@ public sealed class FileIndex : IDisposable
             }
         }
         if (_paused() || Building) return;
-        if (!Exists || DateTime.Now - File.GetLastWriteTime(_file) > MaxAge) _ = BuildAsync();
+        if (!Exists || Due(DateTime.Now - File.GetLastWriteTime(_file), _missed)) _ = BuildAsync();
     }
 
     /// <summary>

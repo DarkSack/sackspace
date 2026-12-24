@@ -14,6 +14,22 @@ Medido el 14-12-2026 en el PC de Sack (Ryzen, RX 6600, 3 pantallas) con `SackSpa
 - **ReadyToRun:** arranca un poco antes, pero gasta 11 MB más y pesa 59 MB más. Queda apagado: SackSpace arranca una vez con Windows y se queda abierto.
 - **CI:** el paso «Banco de memoria» de `build.yml` hace la misma medida y falla por encima de 110 MB privados. Si el runner no puede mostrar ventanas, solo avisa.
 
+## Memoria con el uso (24-12-2026)
+
+La medida de los 20 s solo ve el primer espacio. En el PC de Sack la 1.0.1 pasaba de 96 a 168 MB en un día. Medido con una copia de su configuración (3 pantallas, 4 espacios, sin Dock ni índice), preguntando a Windows lo ocupado en cada montón (`HeapSummary`):
+
+| | Privada tras recorrer los espacios | Sombras guardadas |
+|---|---|---|
+| 1.0.1 | 115 MB | 16 imágenes, 14,4 MB |
+| 1.0.2 | 95 MB | 14 imágenes, 2,9 MB |
+
+- **No era una fuga:** tras 112 cambios de espacio se queda entre 110 y 125 MB. Tampoco basura: dos recolecciones completas en el proceso real bajaron 3 MB.
+- **Sombras (19 MB):** `BakedShadow` guardaba una imagen por cada tamaño de panel y de Dock. Ahora hay una pequeña y se dibuja en nueve trozos, con el centro estirado. Comparada píxel a píxel con la anterior a 100, 125 y 150 %: igual, salvo menos de un píxel de desplazamiento en el contorno que tapa el panel.
+- **Buscador (hasta 14 MB):** recordaba 50.000 rutas borradas. Ahora mira si existen los pocos resultados que va a enseñar.
+- **Espacios visitados (4 MB):** se quedan montados para volver a ellos al instante.
+
+Además, cuando Windows descarta avisos de cambios («Vigilancia desbordada»), el índice se rehace a la hora y no a las 12.
+
 ## Wizard 0.6.0
 
 - `publish.ps1` deja el exe en `dist\exe\SackSpace.exe`: el Norton del PC de Sack bloquea escribir justo `dist\SackSpace.exe`, y el wizard no se podía compilar allí.
